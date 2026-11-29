@@ -8,7 +8,7 @@ name: Publish MCP Registry entry
 # Run only after the release workflow for the image version pinned in
 # server.json has completed: the registry importer pulls the ghcr image and
 # verifies its io.modelcontextprotocol.server.name ownership label.
-# auto-release.yml dispatches this workflow automatically after each release;
+# auto-release.yml calls this workflow after each successful release;
 # manual dispatch from main remains available.
 
 on:

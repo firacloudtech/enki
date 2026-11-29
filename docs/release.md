@@ -8,8 +8,8 @@ long-lived private key). The workflow is `.github/workflows/release.yml`.
 Releases are automated: merging a release-prep PR into `main` triggers
 `.github/workflows/auto-release.yml`, which compares the `version` in
 `server.json` against existing tags and, when the tag is missing, creates and
-pushes it, dispatches the release workflow on the tag, and dispatches the
-MCP Registry publish once the release succeeds. The merge of the release-prep
+pushes it, calls the release workflow on the tag, and calls the MCP Registry
+publish workflow once the release succeeds. The merge of the release-prep
 PR is the human decision; nothing ships without it.
 
 The manual path remains for hotfixes or retagging decisions:

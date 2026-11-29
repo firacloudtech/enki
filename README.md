@@ -39,6 +39,35 @@ enki version
 With `GOTOOLCHAIN=auto` (the default), an older `go` command can fetch the
 required 1.27.0 toolchain automatically.
 
+### Connect an agent (`enki-mcp`)
+
+`enki-mcp` is a stdio MCP server exposing six tools: `enki_scan`,
+`enki_triage`, `enki_rules`, `enki_sbom`, `enki_explain_rule`, and
+`enki_plan_fix`. Put the binary on your `PATH` first:
+
+```sh
+go install github.com/yogenpoonudurai/enki/cmd/enki-mcp@latest
+```
+
+Generic client configuration (`mcp.json`, works in most MCP clients):
+
+```json
+{
+  "mcpServers": {
+    "enki": { "command": "enki-mcp" }
+  }
+}
+```
+
+- **Claude Code:** `claude mcp add enki -- enki-mcp` (add `-s user` for all
+  projects, `-s project` to share with your team).
+- **Cursor / VS Code:** one-click via the install badges at the top of this
+  README.
+- **Containerized:** `docker run -i --rm -u "$(id -u):$(id -g)" -v "$HOME":/workspace --workdir /workspace ghcr.io/yogenpoonudurai/enki-mcp:<Version>`
+  — without the bind-mount the server only sees the container's filesystem.
+- **Self-hosted HTTP (LAN or tailnet):** `enki-mcp --http <addr>:8080
+  --token <secret>`; details in [docs/getting-started.md](docs/getting-started.md).
+
 ## 60-second golden path
 
 Run from the project or machine you want to check:

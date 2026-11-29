@@ -61,7 +61,9 @@ archives:
 # io.modelcontextprotocol.server.name ownership label via Dockerfile.mcp;
 # the registry verifies it when importing the package entry.
 dockers_v2:
-  - dockerfile: Dockerfile.mcp
+  - ids:
+      - enki-mcp
+    dockerfile: Dockerfile.mcp
     images:
       - ghcr.io/yogenpoonudurai/enki-mcp
     tags:
@@ -69,8 +71,6 @@ dockers_v2:
     platforms:
       - linux/amd64
       - linux/arm64
-    build_args:
-      ENKI_VERSION: "{{ .Version }}"
 
 checksum:
   name_template: checksums.txt

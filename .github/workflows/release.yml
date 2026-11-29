@@ -28,6 +28,7 @@ jobs:
           # Tag creation is unrestricted (required for the automated path),
           # so the release itself is the trust gate: only tags that are
           # ancestors of origin/main may ship.
+          git fetch --no-tags --force origin +refs/heads/main:refs/remotes/origin/main
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::tag $GITHUB_REF_NAME does not point at a commit on main; refusing to release"
             exit 1

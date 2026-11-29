@@ -62,10 +62,11 @@ jobs:
           set -euo pipefail
           # A GITHUB_TOKEN tag push does not fire push events, so the
           # release workflow must be dispatched explicitly.
+          dispatched_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           gh workflow run release.yml --ref "$TAG"
           id=""
           for _ in $(seq 1 30); do
-            id="$(gh run list --workflow release.yml --branch "$TAG" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+            id="$(gh run list --workflow release.yml --branch "$TAG" --event workflow_dispatch --limit 20 --json databaseId,event,createdAt --jq --arg dispatched_at "$dispatched_at" '[.[] | select(.event == "workflow_dispatch" and .createdAt >= $dispatched_at)][0].databaseId // empty')"
             [ -n "$id" ] && break
             sleep 10
           done
@@ -79,14 +80,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          before="$(gh run list --workflow publish-registry.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+          dispatched_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           gh workflow run publish-registry.yml --ref main
           id=""
           for _ in $(seq 1 30); do
-            id="$(gh run list --workflow publish-registry.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
-            [ "$id" -gt "$before" ] && break
+            id="$(gh run list --workflow publish-registry.yml --branch main --event workflow_dispatch --limit 20 --json databaseId,event,createdAt --jq --arg dispatched_at "$dispatched_at" '[.[] | select(.event == "workflow_dispatch" and .createdAt >= $dispatched_at)][0].databaseId // empty')"
+            [ -n "$id" ] && break
             sleep 10
           done
-          [ "$id" -gt "$before" ] || { echo "::error::publish-registry run never appeared"; exit 1; }
+          [ -n "$id" ] || { echo "::error::publish-registry run never appeared"; exit 1; }
           echo "watching registry run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${id}"
           gh run watch "$id" --exit-status --interval 20

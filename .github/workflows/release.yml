@@ -25,6 +25,10 @@ jobs:
 
       - name: Refuse release tags that are not on main
         run: |
+          if ! [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::release must run from a semver version tag"
+            exit 1
+          fi
           # Tag creation is unrestricted (required for the automated path),
           # so the release itself is the trust gate: only tags that are
           # ancestors of origin/main may ship.

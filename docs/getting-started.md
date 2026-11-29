@@ -42,6 +42,15 @@ docker run -i --rm ghcr.io/yogenpoonudurai/enki-mcp:0.5.3
 make build            # bin/enki, bin/enki-mcp
 ```
 
+The container path runs the MCP server inside Docker, so by default it only sees
+the container filesystem. To scan your own machine through it, add bind mounts to
+the client configuration, for example
+`docker run -i --rm -u "$(id -u):$(id -g)" -v "$HOME":/workspace --workdir /workspace ghcr.io/yogenpoonudurai/enki-mcp:0.5.3`
+(or mount just the project you want audited). The `-u` flag matters: the image
+defaults to the nonroot user, which cannot read private paths such as `~/.ssh`
+that the secret rules inspect. The `go install` and release-binary paths scan the
+host directly and need no mounts.
+
 ## First scan
 
 ```bash

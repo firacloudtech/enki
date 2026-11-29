@@ -25,6 +25,15 @@ version bump with `mcp-publisher publish`.
   registry rejects version ranges). Bump it in the same release-prep commit
   as the `version` field, and never publish a server.json whose pinned image
   tag does not yet exist on ghcr.io.
+- Container scope: the packaged server sees only the image filesystem, so a
+  registry install without extra configuration audits an empty container, not
+  the user's machine. Users who want host visibility must edit the generated
+  client config to bind-mount what they scan and run as their own uid, e.g.
+  `docker run -i --rm -u "$(id -u):$(id -g)" -v "$HOME":/workspace --workdir /workspace ghcr.io/yogenpoonudurai/enki-mcp:<Version>`
+  (the default nonroot user cannot read private paths like `~/.ssh`). The
+  `go install` and release-binary paths are the mount-free alternative; point
+  users at getting-started.md when directory listings offer only the
+  container install.
 
 ## Official MCP Registry (preview)
 

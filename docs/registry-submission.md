@@ -9,6 +9,10 @@ repository, not from the open core. `enki-mcp --http` is a self-host option
 for your own LAN or tailnet (see [getting-started.md](getting-started.md)),
 not a hosted endpoint, and must not be registered as a remote server.
 
+Status: published to the official registry as `io.github.yogenpoonudurai/enki`
+(2026-11-29, v0.5.3, status `active`). Re-publish after each release-prep
+version bump with `mcp-publisher publish`.
+
 ## Packaged distribution (OCI)
 
 - The release workflow pushes `ghcr.io/yogenpoonudurai/enki-mcp:<Version>`
@@ -84,6 +88,6 @@ Long:
 - [x] No remote endpoint is published from this repository.
 - [x] `mcp-publisher validate` passes for the current schema.
 - [x] OCI image with ownership label is wired into goreleaser and release CI.
-- [ ] Release for the pinned image version has completed (`v0.5.3`).
-- [ ] `mcp-publisher publish` run; entry verified via registry search API.
+- [x] Release for the pinned image version has completed (`v0.5.3`).
+- [x] `mcp-publisher publish` run; entry verified via registry search API.
 - [x] Demo GIF and getting-started link are live.

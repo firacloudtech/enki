@@ -86,9 +86,9 @@ identical.
 
 ## Release checklist
 
-- [ ] Update the `server.json` version and OCI package pin; publish the registry
-  entry after the release image is available (see
-  [registry-submission.md](registry-submission.md)).
+- [ ] Update the `server.json` version and OCI package pin. Publish the registry
+  entry after the release image is available, following
+  [registry-submission.md](registry-submission.md).
 - [ ] `go test ./...` and `make cross` green.
 - [ ] Tag pushed; workflow succeeded; signature and SBOM assets present.
 - [ ] `scripts/check-release-assets.sh <tag>` passes.

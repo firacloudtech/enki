@@ -92,10 +92,8 @@ through the vendor's web UI; none of them can be automated from CI.
   descriptions in `enki-mcp` drive the listing grades.
 - It claims to be a superset of the official registry but indexes on its own
   cadence, so keep the manual add rather than waiting for propagation.
-- Status: submitted 2026-11-29 and acknowledged by Glama ("pending review",
-  decision arrives by email). `glama.ai/mcp/servers/yogenpoonudurai/enki`
-  returns 404 until approved; re-check after the decision and tick the
-  checklist below.
+- Status: submitted 2026-11-29 and approved the same day. Live listing:
+  `https://glama.ai/mcp/servers/yogenpoonudurai/enki` (HTTP 200).
 
 ### Smithery
 
@@ -151,8 +149,6 @@ Long:
 - [x] `mcp-publisher publish` run; entry verified via registry search API.
 - [x] Demo GIF and getting-started link are live.
 - [x] mcp.so: skipped; paid-only intake verified 2026-11-29.
-- [x] Glama: submitted via "Add MCP Server" 2026-11-29; confirmation email
-      received, pending review.
-- [ ] Glama: listing live at `glama.ai/mcp/servers/yogenpoonudurai/enki`
-      (check after the review email).
+- [x] Glama: submitted via "Add MCP Server" and approved 2026-11-29.
+- [x] Glama: listing live at `glama.ai/mcp/servers/yogenpoonudurai/enki`.
 - [ ] Smithery: hosted-instance decision made (blocked by policy until then).

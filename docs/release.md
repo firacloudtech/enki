@@ -6,8 +6,8 @@ long-lived private key). The workflow is `.github/workflows/release.yml`.
 ## Cut a release
 
 ```bash
-git tag v0.5.3
-git push origin v0.5.3
+git tag v0.5.4
+git push origin v0.5.4
 ```
 
 The workflow:
@@ -27,7 +27,7 @@ SBOM is generated before goreleaser and included at creation. Prerelease tags
 are marked as prereleases automatically.
 
 `make build` remains the local development path: it uses the exact tag when
-present, otherwise `0.5.3-dev`.
+present, otherwise `0.5.4-dev`.
 
 ## Scope policy
 
@@ -76,7 +76,7 @@ artifact.
 ## Manual local build
 
 ```bash
-make build                 # enki and enki-mcp, version from tag or 0.5.3-dev
+make build                 # enki and enki-mcp, version from tag or 0.5.4-dev
 make cross                 # linux/darwin/windows × amd64/arm64
 ```
 
@@ -86,9 +86,9 @@ identical.
 
 ## Release checklist
 
-- [ ] Update the `server.json` version and OCI package pin; publish the registry
-  entry after the release image is available (see
-  [registry-submission.md](registry-submission.md)).
+- [ ] Update the `server.json` version and OCI package pin. Publish the registry
+  entry after the release image is available, following
+  [registry-submission.md](registry-submission.md).
 - [ ] `go test ./...` and `make cross` green.
 - [ ] Tag pushed; workflow succeeded; signature and SBOM assets present.
 - [ ] `scripts/check-release-assets.sh <tag>` passes.

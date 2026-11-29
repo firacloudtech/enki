@@ -152,7 +152,7 @@ at/above the threshold):
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: firacloudtech/enki@v0.5.3   # use the current release tag
+- uses: firacloudtech/enki@v0.5.4   # use the current release tag
   with:
     args: "--scope project --deps ai --fail-on high"
 ```

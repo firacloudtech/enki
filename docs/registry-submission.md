@@ -46,11 +46,13 @@ Re-publish after each release-prep version bump.
 
 ## Official MCP Registry (preview)
 
-Publishing the org entry is automated by `.github/workflows/publish-registry.yml`:
-dispatch it from `main` **after** the release workflow for the image version
-pinned in `server.json` has completed. The job downloads a cosign-verified
-`mcp-publisher`, authenticates with GitHub OIDC, validates `server.json`, and
-publishes. No secrets are involved.
+Publishing the org entry is automated by `.github/workflows/publish-registry.yml`.
+It is dispatched automatically by `auto-release.yml` immediately after the
+release workflow for the new image succeeds, and can also be dispatched
+manually from `main` when needed (only valid **after** the release workflow
+for the image version pinned in `server.json` has completed). The job
+downloads a cosign-verified `mcp-publisher`, authenticates with GitHub OIDC,
+validates `server.json`, and publishes. No secrets are involved.
 
 Verify:
 

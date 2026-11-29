@@ -1,0 +1,92 @@
+name: auto release
+
+# Merging a release-prep PR into main is the human release decision.
+# This workflow carries out the rest: when the version in server.json has
+# no corresponding v* tag, create and push the tag, run the release
+# workflow on it, then publish the MCP Registry entry once the image exists.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write   # push the release tag
+  actions: write    # dispatch release.yml and publish-registry.yml
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect version drift
+        id: drift
+        run: |
+          set -euo pipefail
+          tag="v$(jq -r .version server.json)"
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::server.json version is not a plain semver string: ${tag}"
+            exit 1
+          fi
+          if git ls-remote --exit-code origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::${tag} already exists; nothing to release"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+            echo "::notice::releasing ${tag} from $(git rev-parse --short HEAD)"
+          fi
+
+      - name: Create and push release tag
+        if: steps.drift.outputs.skip == 'false'
+        env:
+          TAG: ${{ steps.drift.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git tag "$TAG"
+          git push origin "refs/tags/${TAG}"
+
+      - name: Run release workflow and wait
+        if: steps.drift.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.drift.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # A GITHUB_TOKEN tag push does not fire push events, so the
+          # release workflow must be dispatched explicitly.
+          gh workflow run release.yml --ref "$TAG"
+          id=""
+          for _ in $(seq 1 30); do
+            id="$(gh run list --workflow release.yml --branch "$TAG" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+            [ -n "$id" ] && break
+            sleep 10
+          done
+          [ -n "$id" ] || { echo "::error::release run never appeared for ${TAG}"; exit 1; }
+          echo "watching release run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${id}"
+          gh run watch "$id" --exit-status --interval 30
+
+      - name: Publish MCP Registry entry and wait
+        if: steps.drift.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          before="$(gh run list --workflow publish-registry.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+          gh workflow run publish-registry.yml --ref main
+          id=""
+          for _ in $(seq 1 30); do
+            id="$(gh run list --workflow publish-registry.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+            [ "$id" -gt "$before" ] && break
+            sleep 10
+          done
+          [ "$id" -gt "$before" ] || { echo "::error::publish-registry run never appeared"; exit 1; }
+          echo "watching registry run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${id}"
+          gh run watch "$id" --exit-status --interval 20

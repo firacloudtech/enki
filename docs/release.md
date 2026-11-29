@@ -5,10 +5,22 @@ long-lived private key). The workflow is `.github/workflows/release.yml`.
 
 ## Cut a release
 
+Releases are automated: merging a release-prep PR into `main` triggers
+`.github/workflows/auto-release.yml`, which compares the `version` in
+`server.json` against existing tags and, when the tag is missing, creates and
+pushes it, dispatches the release workflow on the tag, and dispatches the
+MCP Registry publish once the release succeeds. The merge of the release-prep
+PR is the human decision; nothing ships without it.
+
+The manual path remains for hotfixes or retagging decisions:
+
 ```bash
 git tag v0.5.4
 git push origin v0.5.4
 ```
+
+Both paths run `.github/workflows/release.yml`, which refuses to build any
+`v*` tag whose commit is not an ancestor of `origin/main`.
 
 The workflow:
 

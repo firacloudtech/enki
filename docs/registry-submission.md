@@ -9,6 +9,10 @@ repository, not from the open core. `enki-mcp --http` is a self-host option
 for your own LAN or tailnet (see [getting-started.md](getting-started.md)),
 not a hosted endpoint, and must not be registered as a remote server.
 
+Status: published to the official registry as `io.github.yogenpoonudurai/enki`
+(2026-11-29, v0.5.3, status `active`). Re-publish after each release-prep
+version bump with `mcp-publisher publish`.
+
 ## Packaged distribution (OCI)
 
 - The release workflow pushes `ghcr.io/yogenpoonudurai/enki-mcp:<Version>`
@@ -21,6 +25,15 @@ not a hosted endpoint, and must not be registered as a remote server.
   registry rejects version ranges). Bump it in the same release-prep commit
   as the `version` field, and never publish a server.json whose pinned image
   tag does not yet exist on ghcr.io.
+- Container scope: the packaged server sees only the image filesystem, so a
+  registry install without extra configuration audits an empty container, not
+  the user's machine. Users who want host visibility must edit the generated
+  client config to bind-mount what they scan and run as their own uid, e.g.
+  `docker run -i --rm -u "$(id -u):$(id -g)" -v "$HOME":/workspace --workdir /workspace ghcr.io/yogenpoonudurai/enki-mcp:<Version>`
+  (the default nonroot user cannot read private paths like `~/.ssh`). The
+  `go install` and release-binary paths are the mount-free alternative; point
+  users at getting-started.md when directory listings offer only the
+  container install.
 
 ## Official MCP Registry (preview)
 
@@ -52,11 +65,58 @@ Notes:
 
 ## Other directories
 
-| Directory | How |
+Checked 2026-11-29: publication to the official MCP Registry did **not** seed
+any of these three. Each needs its own logged-in submission, done by a human
+through the vendor's web UI; none of them can be automated from CI.
+
+### mcp.so
+
+- Sign in with GitHub, then open `https://mcp.so/submit?type=server`.
+- The form has one required field: the repository URL
+  (`https://github.com/yogenpoonudurai/enki`). Name and description are
+  inferred from the repo; paste the short copy block below if it asks for one.
+- Free submissions sit in a review queue. The one-time $39 tier publishes
+  immediately, adds a verified badge, featured placement, and a dofollow link.
+- Submit the local stdio server only.
+  `enki-mcp --http` is a self-host option, so do not file it under the site's
+  "Remote Server" type.
+
+### Glama
+
+- Sign in, open `https://glama.ai/mcp/servers`, click "Add MCP Server", and
+  enter the same GitHub repository URL.
+- Glama then scans, scores, and ranks the repository itself (license, quality,
+  maintenance, Tool Definition Quality Score), so the README and the tool
+  descriptions in `enki-mcp` are the listing copy; there is no long-form
+  description field to fill.
+- It claims to be a superset of the official registry but indexes on its own
+  cadence, so keep the manual add rather than waiting for propagation.
+- A listing appears under `glama.ai/mcp/servers/<owner>/<repo>` once the scan
+  finishes.
+
+### Smithery
+
+- Policy caveat first, and it is blocking: Smithery's model is to *host* an
+  instance of your stdio server itself and expose it as a remote server.
+  This repository deliberately publishes no hosted MCP endpoint; hosted MCP is
+  a separate paid surface published from a private repository (see the top of
+  this file).
+- Listing on Smithery therefore means a third-party-hosted instance of the
+  open-core `enki-mcp`, which is a product decision, not a submission task.
+  Do not point Smithery at the paid hosted endpoint to work around it.
+- If that decision is approved, the flow is: sign up on smithery.ai, add the
+  server from the GitHub repository, and supply a deployable definition, i.e.
+  the ghcr image `ghcr.io/yogenpoonudurai/enki-mcp:<Version>` with a stdio
+  transport, or a Dockerfile that builds `./cmd/enki-mcp`. Then verify the
+  deployment with their CLI.
+- The public documentation could not be confirmed: the `smithery.ai/docs`
+  endpoints returned 404 on 2026-11-29. Re-read the onboarding flow in the
+  logged-in dashboard before spending time on this one.
+
+### Already covered by the repository
+
+| Surface | How |
 |---|---|
-| mcp.so | Submit via the “Submit server” form on mcp.so; use the short description below. |
-| Smithery | Add the local stdio server on smithery.ai. |
-| Glama | Submit through the Glama MCP directory form. |
 | Claude Code plugins | Repository already contains `.claude-plugin/plugin.json` and `marketplace.json`; users add it with `/plugin marketplace add <repo>` then `/plugin install enki@enki-marketplace`. |
 | Cursor | Ship `skills/enki` via `~/.cursor/skills` or `.cursor/skills`; configure `enki-mcp` as a local stdio server. |
 
@@ -84,6 +144,9 @@ Long:
 - [x] No remote endpoint is published from this repository.
 - [x] `mcp-publisher validate` passes for the current schema.
 - [x] OCI image with ownership label is wired into goreleaser and release CI.
-- [ ] Release for the pinned image version has completed (`v0.5.3`).
-- [ ] `mcp-publisher publish` run; entry verified via registry search API.
+- [x] Release for the pinned image version has completed (`v0.5.3`).
+- [x] `mcp-publisher publish` run; entry verified via registry search API.
 - [x] Demo GIF and getting-started link are live.
+- [ ] mcp.so: stdio server submitted via `/submit?type=server`.
+- [ ] Glama: repository added via "Add MCP Server" and scan verified.
+- [ ] Smithery: hosted-instance decision made (blocked by policy until then).

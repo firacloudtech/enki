@@ -100,11 +100,11 @@ identical.
 
 ## Release checklist
 
-- [ ] Update the `server.json` version and OCI package pin. Publish the registry
-  entry after the release image is available, following
-  [registry-submission.md](registry-submission.md).
+- [ ] Update the `server.json` version and OCI package pin; the automated
+  release flow publishes the registry entry after the image is available.
+  See [registry-submission.md](registry-submission.md) for package requirements.
 - [ ] `go test ./...` and `make cross` green.
-- [ ] Tag pushed; workflow succeeded; signature and SBOM assets present.
+- [ ] Release tag exists; workflow succeeded; signature and SBOM assets present.
 - [ ] `scripts/check-release-assets.sh <tag>` passes.
 - [ ] `cosign verify-blob` passes from a clean machine.
 - [ ] `gh attestation verify <archive> --repo firacloudtech/enki` passes.

@@ -14,7 +14,8 @@ Status: the live official registry entry is `io.github.yogenpoonudurai/enki`
 to the `firacloudtech` organisation. This `server.json` carries the org name
 and org ghcr path; the org entry can be published once the first org release
 image exists, after which the personal-namespace entry should be retired.
-Re-publish after each release-prep version bump.
+The automated release flow publishes the org entry after each new image
+release; see [release.md](release.md#cut-a-release).
 
 ## Packaged distribution (OCI)
 

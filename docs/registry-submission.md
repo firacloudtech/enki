@@ -17,6 +17,12 @@ version bump with `mcp-publisher publish`.
 
 - The release workflow pushes `ghcr.io/yogenpoonudurai/enki-mcp:<Version>`
   (linux/amd64 + linux/arm64 manifest) via the goreleaser `dockers_v2` pipe.
+- Two Dockerfiles, on purpose: `Dockerfile.mcp` is the goreleaser variant that
+  stages pre-cross-compiled binaries from the build context, and the root
+  `Dockerfile` is a self-contained multi-stage source build for consumers
+  that run `docker build` against the repository (notably the Docker MCP
+  Registry, which analyzes the root `Dockerfile`). Both carry the same
+  ownership label.
 - The image must carry the label
   `io.modelcontextprotocol.server.name=io.github.yogenpoonudurai/enki`;
   the registry uses it to verify image ownership. Set in `Dockerfile.mcp`;
@@ -123,6 +129,28 @@ through the vendor's web UI; none of them can be automated from CI.
   endpoints returned 404 on 2026-11-29. Re-read the onboarding flow in the
   logged-in dashboard before spending time on this one.
 
+### Docker MCP Catalog (hub.docker.com/mcp)
+
+- Submission channel verified 2026-11-29: a pull request to
+  `https://github.com/docker/mcp-registry` (fork, then `servers/<name>/server.yaml`),
+  following its `CONTRIBUTING.md`; Docker reviews, then builds, signs, and
+  hosts the image as `mcp/<name>` on Docker Hub within ~24h of approval.
+  No credentials form is needed: `enki-mcp` stdio takes none.
+- Prerequisite was a root `Dockerfile` that builds from source (their tooling
+  analyzes the repository-root Dockerfile; `Dockerfile.mcp` is goreleaser
+  staging-only). Added in this repository; keep both files in sync when the
+  MCP entrypoint or ownership label changes.
+- Entry shape: `name: enki`, `image: mcp/enki-mcp`, `type: server`,
+  `meta.category` per their allowed list, `about` with title/description
+  (short copy block below) and icon, `source.project` + `source.commit`
+  pinned to a `main` commit that contains the root Dockerfile.
+- Their local validation steps (`task validate -- --name enki`,
+  `task build -- --tools enki`) need Docker Desktop + Task; the same checks
+  run in their PR CI, so a passing CI is equivalent evidence if the local
+  toolchain is unavailable.
+- Do not register the `--http` self-host option as a remote entry here
+  either; the catalog entry is the stdio server image.
+
 ### Already covered by the repository
 
 | Surface | How |
@@ -163,3 +191,5 @@ Long:
 - [ ] Glama: re-run the Claim flow after `glama.json` merges so the discovery
       score picks it up, and confirm Auto-Release is off.
 - [ ] Smithery: hosted-instance decision made (blocked by policy until then).
+- [ ] Docker MCP Catalog: root `Dockerfile` merged to `main`, then
+      `servers/enki/server.yaml` PR opened against `docker/mcp-registry`.

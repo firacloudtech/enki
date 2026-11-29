@@ -67,7 +67,7 @@ were removed from `v0.3.0` and `v0.4.0`; see [open-core.md](open-core.md).
 cosign verify-blob checksums.txt \
   --certificate checksums.txt.pem \
   --signature checksums.txt.sig \
-  --certificate-identity-regexp '^https://github\.com/(yogenpoonudurai|firacloudtech)/enki/\.github/workflows/release\.yml@refs/(tags/v|heads/main)' \
+  --certificate-identity-regexp '^https://github\.com/(yogenpoonudurai|firacloudtech)/enki/\.github/workflows/release\.yml@refs/(tags/v[0-9]+\.[0-9]+\.[0-9]+|heads/main)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 # 2. verify the archive matches the signed checksum
@@ -78,11 +78,13 @@ gh attestation verify enki_<version>_linux_amd64.tar.gz \
   --repo firacloudtech/enki
 ```
 
-The certificate identity pins the signing workflow and tag; the OIDC issuer
-proves it ran in GitHub Actions. Releases through v0.5.3 were signed before the
-repository moved to the `firacloudtech` organisation, so the identity regexp
-accepts both owner paths. The attestation binds the artifact digest to
-the release workflow run. If any verification fails, do not install the
+Automated releases carry a signature identity pinning the release workflow on
+the `main` branch. The workflow's exact-tag and main-ancestry guards, together
+with build provenance attestations, bind that release to its version tag.
+Tag-pushed releases, including releases through v0.5.4 and manual hotfix tags,
+keep the tag-pinned identity form. Releases through v0.5.3 were signed before
+the repository moved to the `firacloudtech` organisation, so the identity
+regexp accepts both owner paths. If any verification fails, do not install the
 artifact.
 
 ## Manual local build

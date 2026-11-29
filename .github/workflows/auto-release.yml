@@ -40,13 +40,20 @@ jobs:
             echo "::error::server.json version is not a plain semver string: ${tag}"
             exit 1
           fi
-          if git ls-remote --exit-code origin "refs/tags/${tag}" >/dev/null 2>&1; then
+          set +e
+          git ls-remote --exit-code origin "refs/tags/${tag}" >/dev/null 2>&1
+          lookup_status=$?
+          set -e
+          if [ "$lookup_status" -eq 0 ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "::notice::${tag} already exists; nothing to release"
-          else
+          elif [ "$lookup_status" -eq 2 ]; then
             echo "skip=false" >> "$GITHUB_OUTPUT"
             echo "tag=${tag}" >> "$GITHUB_OUTPUT"
             echo "::notice::releasing ${tag} from $(git rev-parse --short HEAD)"
+          else
+            echo "::error::unable to check whether ${tag} exists (git ls-remote exited ${lookup_status})"
+            exit "$lookup_status"
           fi
 
       - name: Create and push release tag
@@ -62,6 +69,8 @@ jobs:
     needs: tag
     if: needs.tag.outputs.skip == 'false'
     uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
 
   publish-registry:
     needs: [tag, release]

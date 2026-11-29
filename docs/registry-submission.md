@@ -1,11 +1,26 @@
 # MCP registry submissions
 
 `server.json` at the repository root is metadata for the local **stdio** MCP
-server (`enki-mcp`). It deliberately carries no remote registry entry: hosted
-MCP is a separate paid surface published from a private repository, not from
-the open core. `enki-mcp --http` is a self-host option for your own LAN or
-tailnet (see [getting-started.md](getting-started.md)), not a hosted endpoint,
-and must not be registered as a remote server.
+server (`enki-mcp`). Its packaged distribution is the multi-arch OCI image
+`ghcr.io/yogenpoonudurai/enki-mcp:<Version>`, built by goreleaser on every
+release tag (see `Dockerfile.mcp`). It deliberately carries no remote registry
+entry: hosted MCP is a separate paid surface published from a private
+repository, not from the open core. `enki-mcp --http` is a self-host option
+for your own LAN or tailnet (see [getting-started.md](getting-started.md)),
+not a hosted endpoint, and must not be registered as a remote server.
+
+## Packaged distribution (OCI)
+
+- The release workflow pushes `ghcr.io/yogenpoonudurai/enki-mcp:<Version>`
+  (linux/amd64 + linux/arm64 manifest) via the goreleaser `dockers_v2` pipe.
+- The image must carry the label
+  `io.modelcontextprotocol.server.name=io.github.yogenpoonudurai/enki`;
+  the registry uses it to verify image ownership. Set in `Dockerfile.mcp`;
+  do not remove.
+- `server.json` `packages[].identifier` pins the exact image version (the
+  registry rejects version ranges). Bump it in the same release-prep commit
+  as the `version` field, and never publish a server.json whose pinned image
+  tag does not yet exist on ghcr.io.
 
 ## Official MCP Registry (preview)
 
@@ -29,9 +44,10 @@ Notes:
 
 - Publishing does not happen via a PR to the registry repository; use the CLI.
 - With GitHub auth the name must start with `io.github.<your-username>/`.
-- The registry expects a distribution (a package or a remote). This metadata
-  entry is published only when a packaged stdio distribution is available; do
-  not point it at the paid hosted endpoint.
+- Publish only after the release tag whose image version is pinned in
+  `server.json` has completed (the registry importer pulls the image to
+  verify the ownership label). Do not point the entry at the paid hosted
+  endpoint.
 - Registry is in preview; data resets are possible.
 
 ## Other directories
@@ -66,5 +82,8 @@ Long:
 - [x] `server.json` name matches the publishing GitHub namespace.
 - [x] Version matches the release tag.
 - [x] No remote endpoint is published from this repository.
-- [ ] `mcp-publisher validate` passes for the current schema.
+- [x] `mcp-publisher validate` passes for the current schema.
+- [x] OCI image with ownership label is wired into goreleaser and release CI.
+- [ ] Release for the pinned image version has completed (`v0.5.3`).
+- [ ] `mcp-publisher publish` run; entry verified via registry search API.
 - [x] Demo GIF and getting-started link are live.

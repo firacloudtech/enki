@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 func TestScanCodePatterns(t *testing.T) {

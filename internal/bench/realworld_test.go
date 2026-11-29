@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/rules"
+	"github.com/firacloudtech/enki/internal/rules"
 )
 
 type rwStat struct {

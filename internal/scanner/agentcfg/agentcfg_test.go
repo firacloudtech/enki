@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/configutil"
+	"github.com/firacloudtech/enki/internal/configutil"
 )
 
 func TestBypassPermissionsAndGrants(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/yogenpoonudurai/enki/internal/mcpserver"
+	"github.com/firacloudtech/enki/internal/mcpserver"
 )
 
 func main() {

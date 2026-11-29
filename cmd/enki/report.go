@@ -8,9 +8,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/yogenpoonudurai/enki/internal/platform"
-	"github.com/yogenpoonudurai/enki/internal/report"
-	"github.com/yogenpoonudurai/enki/internal/report/asciireport"
+	"github.com/firacloudtech/enki/internal/platform"
+	"github.com/firacloudtech/enki/internal/report"
+	"github.com/firacloudtech/enki/internal/report/asciireport"
 )
 
 func newReportCmd() *cobra.Command {

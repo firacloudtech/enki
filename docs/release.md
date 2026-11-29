@@ -55,7 +55,7 @@ were removed from `v0.3.0` and `v0.4.0`; see [open-core.md](open-core.md).
 cosign verify-blob checksums.txt \
   --certificate checksums.txt.pem \
   --signature checksums.txt.sig \
-  --certificate-identity-regexp '^https://github\.com/yogenpoonudurai/enki/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-identity-regexp '^https://github\.com/(yogenpoonudurai|firacloudtech)/enki/\.github/workflows/release\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 # 2. verify the archive matches the signed checksum
@@ -63,11 +63,13 @@ sha256sum -c checksums.txt --ignore-missing
 
 # 3. verify GitHub build provenance
 gh attestation verify enki_<version>_linux_amd64.tar.gz \
-  --repo yogenpoonudurai/enki
+  --repo firacloudtech/enki
 ```
 
 The certificate identity pins the signing workflow and tag; the OIDC issuer
-proves it ran in GitHub Actions. The attestation binds the artifact digest to
+proves it ran in GitHub Actions. Releases through v0.5.3 were signed before the
+repository moved to the `firacloudtech` organisation, so the identity regexp
+accepts both owner paths. The attestation binds the artifact digest to
 the release workflow run. If any verification fails, do not install the
 artifact.
 
@@ -91,5 +93,5 @@ identical.
 - [ ] Tag pushed; workflow succeeded; signature and SBOM assets present.
 - [ ] `scripts/check-release-assets.sh <tag>` passes.
 - [ ] `cosign verify-blob` passes from a clean machine.
-- [ ] `gh attestation verify <archive> --repo yogenpoonudurai/enki` passes.
+- [ ] `gh attestation verify <archive> --repo firacloudtech/enki` passes.
 - [ ] Release notes list breaking changes and new rules.

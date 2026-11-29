@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/finding"
 )
 
 var modules = []string{"endpoint-exposure", "mcp", "secrets", "agent-permissions", "model-artifacts", "sbom"}

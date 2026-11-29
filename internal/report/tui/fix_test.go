@@ -10,10 +10,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/fingerprint"
-	"github.com/yogenpoonudurai/enki/internal/report"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/fingerprint"
+	"github.com/firacloudtech/enki/internal/report"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 func fixTestModel(t *testing.T) (*Model, string, string) {

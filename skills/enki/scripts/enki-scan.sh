@@ -9,7 +9,7 @@ elif command -v enki >/dev/null 2>&1; then
 elif command -v enki-mcp >/dev/null 2>&1; then
   BIN=enki
 else
-  echo "enki not found on PATH (install: go install github.com/yogenpoonudurai/enki/cmd/enki@latest)" >&2
+  echo "enki not found on PATH (install: go install github.com/firacloudtech/enki/cmd/enki@latest)" >&2
   exit 127
 fi
 

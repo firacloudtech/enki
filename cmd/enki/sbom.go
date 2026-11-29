@@ -8,8 +8,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/yogenpoonudurai/enki/internal/scanner/sbom"
-	"github.com/yogenpoonudurai/enki/internal/version"
+	"github.com/firacloudtech/enki/internal/scanner/sbom"
+	"github.com/firacloudtech/enki/internal/version"
 )
 
 type sbomCmdOptions struct {

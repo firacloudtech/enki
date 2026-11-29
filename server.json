@@ -1,20 +1,20 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.yogenpoonudurai/enki",
+  "name": "io.github.firacloudtech/enki",
   "title": "enki AI Configuration & Exposure",
   "description": "Scan AI configuration and exposure locally; fix safely.",
   "repository": {
-    "url": "https://github.com/yogenpoonudurai/enki",
+    "url": "https://github.com/firacloudtech/enki",
     "source": "github"
   },
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/yogenpoonudurai/enki-mcp:0.5.3",
+      "identifier": "ghcr.io/firacloudtech/enki-mcp:0.5.4",
       "transport": {
         "type": "stdio"
       }
     }
   ],
-  "version": "0.5.3"
+  "version": "0.5.4"
 }

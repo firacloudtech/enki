@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/remediate"
+	"github.com/firacloudtech/enki/internal/remediate"
 )
 
 func TestParseSelection(t *testing.T) {

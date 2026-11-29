@@ -9,10 +9,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/platform"
-	"github.com/yogenpoonudurai/enki/internal/remediate"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/platform"
+	"github.com/firacloudtech/enki/internal/remediate"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 type fixOptions struct {

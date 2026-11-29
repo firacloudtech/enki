@@ -1,9 +1,9 @@
 # enki — AI configuration and exposure scanner
 
-[![release](https://img.shields.io/github/v/release/yogenpoonudurai/enki)](https://github.com/yogenpoonudurai/enki/releases)
-[![license](https://img.shields.io/github/license/yogenpoonudurai/enki)](LICENSE)
-[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.yogenpoonudurai%2Fenki-blue)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.yogenpoonudurai/enki)
-[![Available on Glama](https://glama.ai/mcp/servers/yogenpoonudurai/enki/badge)](https://glama.ai/mcp/servers/yogenpoonudurai/enki)
+[![release](https://img.shields.io/github/v/release/firacloudtech/enki)](https://github.com/firacloudtech/enki/releases)
+[![license](https://img.shields.io/github/license/firacloudtech/enki)](LICENSE)
+[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.firacloudtech%2Fenki-blue)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.firacloudtech/enki)
+[![Available on Glama](https://glama.ai/mcp/servers/firacloudtech/enki/badge)](https://glama.ai/mcp/servers/firacloudtech/enki)
 [![Install in VS Code](https://img.shields.io/badge/Install_in_VS_Code-0078D4?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522enki%2522%252C%2522command%2522%253A%2522enki-mcp%2522%257D)
 [![Install in Cursor](https://img.shields.io/badge/Install_in_Cursor-753BFF?logo=cursor&logoColor=white)](cursor://anysphere.cursor-deeplink/mcp/install?name=enki&config=eyJjb21tYW5kIjoiZW5raS1tY3AifQ==)
 
@@ -32,7 +32,7 @@ Windows are in [docs/quickstart.md](docs/quickstart.md).
 
 ```sh
 # from source, if you prefer (Go 1.27.0+)
-go install github.com/yogenpoonudurai/enki/cmd/enki@latest
+go install github.com/firacloudtech/enki/cmd/enki@latest
 enki version
 ```
 
@@ -46,7 +46,7 @@ required 1.27.0 toolchain automatically.
 `enki_plan_fix`. Put the binary on your `PATH` first:
 
 ```sh
-go install github.com/yogenpoonudurai/enki/cmd/enki-mcp@latest
+go install github.com/firacloudtech/enki/cmd/enki-mcp@latest
 ```
 
 Generic client configuration (`mcp.json`, works in most MCP clients):
@@ -63,7 +63,7 @@ Generic client configuration (`mcp.json`, works in most MCP clients):
   projects, `-s project` to share with your team).
 - **Cursor / VS Code:** one-click via the install badges at the top of this
   README.
-- **Containerized:** `docker run -i --rm -u "$(id -u):$(id -g)" -v "$HOME":/workspace --workdir /workspace ghcr.io/yogenpoonudurai/enki-mcp:<Version>`
+- **Containerized:** `docker run -i --rm -u "$(id -u):$(id -g)" -v "$HOME":/workspace --workdir /workspace ghcr.io/firacloudtech/enki-mcp:<Version>`
   — without the bind-mount the server only sees the container's filesystem.
 - **Self-hosted HTTP (LAN or tailnet):** `enki-mcp --http <addr>:8080
   --token <secret>`; details in [docs/getting-started.md](docs/getting-started.md).
@@ -152,7 +152,7 @@ at/above the threshold):
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: yogenpoonudurai/enki@v0.5.3   # use the current release tag
+- uses: firacloudtech/enki@v0.5.3   # use the current release tag
   with:
     args: "--scope project --deps ai --fail-on high"
 ```
@@ -182,7 +182,7 @@ PR-gate walkthrough: [docs/ci-quickstart.md](docs/ci-quickstart.md).
   `enki-mcp --http <tailnet-ip>:8080 --token <secret>`). The VS Code and
   Cursor badges at the top register the server with one click; they launch
   `enki-mcp` from your `PATH`, so install the binary first
-  (`go install github.com/yogenpoonudurai/enki/cmd/enki-mcp@latest`).
+  (`go install github.com/firacloudtech/enki/cmd/enki-mcp@latest`).
 - **Hosted triage (paid, optional):** the open-source CLI includes the client
   for the separate hosted service: `enki triage --hosted --consent` and
   `enki account`. Configure `ENKI_CLOUD_URL` and `ENKI_CLOUD_TOKEN`. Details:

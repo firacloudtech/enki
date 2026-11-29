@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/report"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/report"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 type fakeProvider struct {

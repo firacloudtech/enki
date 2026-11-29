@@ -3,7 +3,7 @@ package sbom
 import (
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/finding"
 )
 
 func TestBuildCycloneDX(t *testing.T) {

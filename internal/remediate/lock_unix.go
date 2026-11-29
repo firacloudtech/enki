@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/yogenpoonudurai/enki/internal/platform"
+	"github.com/firacloudtech/enki/internal/platform"
 )
 
 func acquireStateLock() (func(), error) {

@@ -14,7 +14,7 @@ it with the current tag if a newer release exists.
 
 ```bash
 VERSION=0.5.3
-BASE="https://github.com/yogenpoonudurai/enki/releases/download/v${VERSION}"
+BASE="https://github.com/firacloudtech/enki/releases/download/v${VERSION}"
 
 # Apple Silicon; use darwin_amd64 for Intel
 curl -fLO "$BASE/enki_${VERSION}_darwin_arm64.tar.gz"
@@ -37,7 +37,7 @@ Privacy & Security → “Open Anyway”, or (only after the checksum passes)
 
 ```bash
 VERSION=0.5.3
-BASE="https://github.com/yogenpoonudurai/enki/releases/download/v${VERSION}"
+BASE="https://github.com/firacloudtech/enki/releases/download/v${VERSION}"
 
 # amd64; use linux_arm64 for ARM
 curl -fLO "$BASE/enki_${VERSION}_linux_amd64.tar.gz"
@@ -62,7 +62,7 @@ Use Windows Terminal for the TUI. In PowerShell:
 
 ```powershell
 $Version = "0.5.3"
-$Base = "https://github.com/yogenpoonudurai/enki/releases/download/v$Version"
+$Base = "https://github.com/firacloudtech/enki/releases/download/v$Version"
 
 Invoke-WebRequest "$Base/enki_${Version}_windows_amd64.zip" -OutFile enki.zip
 Invoke-WebRequest "$Base/checksums.txt" -OutFile checksums.txt
@@ -82,15 +82,15 @@ Open a new terminal and run `enki version`.
 ### Any platform with Go 1.27.0+
 
 ```bash
-go install github.com/yogenpoonudurai/enki/cmd/enki@latest
+go install github.com/firacloudtech/enki/cmd/enki@latest
 # optional local MCP server:
-go install github.com/yogenpoonudurai/enki/cmd/enki-mcp@latest
+go install github.com/firacloudtech/enki/cmd/enki-mcp@latest
 ```
 
 To track the latest `main` instead of a release:
 
 ```bash
-git clone https://github.com/yogenpoonudurai/enki.git
+git clone https://github.com/firacloudtech/enki.git
 cd enki
 make build
 export PATH="$PWD/bin:$PATH"
@@ -131,7 +131,7 @@ The composite GitHub Action uploads SARIF and the ASCII report:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: yogenpoonudurai/enki@v0.5.3   # use the current release tag
+- uses: firacloudtech/enki@v0.5.3   # use the current release tag
   with:
     args: "--fail-on high"
 ```
@@ -186,13 +186,13 @@ sha256sum -c enki.sha256
 
 # optional: verify the signed checksums
 VERSION=0.5.3
-BASE="https://github.com/yogenpoonudurai/enki/releases/download/v${VERSION}"
+BASE="https://github.com/firacloudtech/enki/releases/download/v${VERSION}"
 curl -fLO "$BASE/checksums.txt.pem"
 curl -fLO "$BASE/checksums.txt.sig"
 cosign verify-blob checksums.txt \
   --certificate checksums.txt.pem \
   --signature checksums.txt.sig \
-  --certificate-identity-regexp '^https://github\.com/yogenpoonudurai/enki/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-identity-regexp '^https://github\.com/(yogenpoonudurai|firacloudtech)/enki/\.github/workflows/release\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

@@ -16,15 +16,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/platform"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/platform"
 )
 
 const (
 	osvBase    = "https://api.osv.dev"
 	kevFeed    = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 	epssAPI    = "https://api.first.org/data/v1/epss"
-	userAgent  = "enki/0.1 (AI-SPM scanner; +https://github.com/yogenpoonudurai/enki)"
+	userAgent  = "enki/0.1 (AI-SPM scanner; +https://github.com/firacloudtech/enki)"
 	cacheTTL   = 24 * time.Hour
 	kevName    = "kev.json"
 	maxBodyLen = 32 << 20

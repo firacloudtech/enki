@@ -17,9 +17,9 @@ builds:
       - arm64
     ldflags:
       - -s -w
-      - -X github.com/yogenpoonudurai/enki/internal/version.Version={{.Version}}
-      - -X github.com/yogenpoonudurai/enki/internal/version.Commit={{.ShortCommit}}
-      - -X github.com/yogenpoonudurai/enki/internal/version.Date={{.Date}}
+      - -X github.com/firacloudtech/enki/internal/version.Version={{.Version}}
+      - -X github.com/firacloudtech/enki/internal/version.Commit={{.ShortCommit}}
+      - -X github.com/firacloudtech/enki/internal/version.Date={{.Date}}
   - id: enki-mcp
     main: ./cmd/enki-mcp
     binary: enki-mcp
@@ -34,9 +34,9 @@ builds:
       - arm64
     ldflags:
       - -s -w
-      - -X github.com/yogenpoonudurai/enki/internal/version.Version={{.Version}}
-      - -X github.com/yogenpoonudurai/enki/internal/version.Commit={{.ShortCommit}}
-      - -X github.com/yogenpoonudurai/enki/internal/version.Date={{.Date}}
+      - -X github.com/firacloudtech/enki/internal/version.Version={{.Version}}
+      - -X github.com/firacloudtech/enki/internal/version.Commit={{.ShortCommit}}
+      - -X github.com/firacloudtech/enki/internal/version.Date={{.Date}}
 
 release:
   prerelease: auto
@@ -55,9 +55,9 @@ archives:
     name_template: >-
       enki_{{ .Version }}_{{ .Os }}_{{ .Arch }}
 
-# MCP Registry packaged distribution: ghcr.io/yogenpoonudurai/enki-mcp:<Version>
+# MCP Registry packaged distribution: ghcr.io/firacloudtech/enki-mcp:<Version>
 # is the multi-arch stdio MCP server image referenced from server.json
-# (io.github.yogenpoonudurai/enki). The image carries the
+# (io.github.firacloudtech/enki). The image carries the
 # io.modelcontextprotocol.server.name ownership label via Dockerfile.mcp;
 # the registry verifies it when importing the package entry.
 dockers_v2:
@@ -65,7 +65,7 @@ dockers_v2:
       - enki-mcp
     dockerfile: Dockerfile.mcp
     images:
-      - ghcr.io/yogenpoonudurai/enki-mcp
+      - ghcr.io/firacloudtech/enki-mcp
     tags:
       - "{{ .Version }}"
     platforms:

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yogenpoonudurai/enki/internal/collector"
-	"github.com/yogenpoonudurai/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/collector"
+	"github.com/firacloudtech/enki/internal/finding"
 )
 
 type ProgressState string

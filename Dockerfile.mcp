@@ -5,7 +5,7 @@
 # Registry to verify ownership of this image for server.json package entries.
 FROM gcr.io/distroless/static:nonroot
 ARG TARGETPLATFORM
-LABEL io.modelcontextprotocol.server.name="io.github.yogenpoonudurai/enki"
+LABEL io.modelcontextprotocol.server.name="io.github.firacloudtech/enki"
 COPY $TARGETPLATFORM/enki-mcp /usr/local/bin/enki-mcp
 USER nonroot:nonroot
 ENTRYPOINT ["/usr/local/bin/enki-mcp"]

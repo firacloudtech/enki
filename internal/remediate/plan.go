@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/fingerprint"
-	"github.com/yogenpoonudurai/enki/internal/report"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/fingerprint"
+	"github.com/firacloudtech/enki/internal/report"
 )
 
 // Action is a single machine-executable remediation derived from a finding.

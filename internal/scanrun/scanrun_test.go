@@ -3,7 +3,7 @@ package scanrun
 import (
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 func TestScopeGaps(t *testing.T) {

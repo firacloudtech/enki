@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/yogenpoonudurai/enki/internal/hosted"
+	"github.com/firacloudtech/enki/internal/hosted"
 )
 
 func newAccountCmd() *cobra.Command {

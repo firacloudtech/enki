@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
-	"github.com/yogenpoonudurai/enki/internal/secretlib"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/secretlib"
 )
 
 const moduleName = "secrets"

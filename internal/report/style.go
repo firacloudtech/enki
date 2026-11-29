@@ -1,6 +1,6 @@
 package report
 
-import "github.com/yogenpoonudurai/enki/internal/finding"
+import "github.com/firacloudtech/enki/internal/finding"
 
 // ANSI SGR color codes for severities; empty when color is disabled.
 func sevColor(s finding.Severity) string {

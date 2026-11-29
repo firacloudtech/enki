@@ -213,7 +213,7 @@ def build_states():
             [("+ scan -> triage -> fix -> undo", GREEN)],
             [],
             [("Free forever locally · Apache-2.0", FG)],
-            [("github.com/yogenpoonudurai/enki", AMBER)],
+            [("github.com/firacloudtech/enki", AMBER)],
             [("enki scan", DIM)],
         ],
         2400,

@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/fingerprint"
-	"github.com/yogenpoonudurai/enki/internal/report"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/fingerprint"
+	"github.com/firacloudtech/enki/internal/report"
 )
 
 func TestDisplayClass(t *testing.T) {

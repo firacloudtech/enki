@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 const moduleName = "sbom"

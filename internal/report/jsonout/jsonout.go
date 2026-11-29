@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"io"
 
-	"github.com/yogenpoonudurai/enki/internal/report"
+	"github.com/firacloudtech/enki/internal/report"
 )
 
 // Write emits the report as indented JSON.

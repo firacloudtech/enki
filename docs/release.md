@@ -5,10 +5,22 @@ long-lived private key). The workflow is `.github/workflows/release.yml`.
 
 ## Cut a release
 
+Releases are automated: merging a release-prep PR into `main` triggers
+`.github/workflows/auto-release.yml`, which compares the `version` in
+`server.json` against existing tags and, when the tag is missing, creates and
+pushes it, calls the release workflow on the tag, and calls the MCP Registry
+publish workflow once the release succeeds. The merge of the release-prep
+PR is the human decision; nothing ships without it.
+
+The manual path remains for hotfixes or retagging decisions:
+
 ```bash
 git tag v0.5.4
 git push origin v0.5.4
 ```
+
+Both paths run `.github/workflows/release.yml`, which refuses to build any
+`v*` tag whose commit is not an ancestor of `origin/main`.
 
 The workflow:
 
@@ -55,7 +67,7 @@ were removed from `v0.3.0` and `v0.4.0`; see [open-core.md](open-core.md).
 cosign verify-blob checksums.txt \
   --certificate checksums.txt.pem \
   --signature checksums.txt.sig \
-  --certificate-identity-regexp '^https://github\.com/(yogenpoonudurai|firacloudtech)/enki/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-identity-regexp '^https://github\.com/(yogenpoonudurai|firacloudtech)/enki/\.github/workflows/release\.yml@refs/(tags/v[0-9]+\.[0-9]+\.[0-9]+|heads/main)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 # 2. verify the archive matches the signed checksum
@@ -66,11 +78,13 @@ gh attestation verify enki_<version>_linux_amd64.tar.gz \
   --repo firacloudtech/enki
 ```
 
-The certificate identity pins the signing workflow and tag; the OIDC issuer
-proves it ran in GitHub Actions. Releases through v0.5.3 were signed before the
-repository moved to the `firacloudtech` organisation, so the identity regexp
-accepts both owner paths. The attestation binds the artifact digest to
-the release workflow run. If any verification fails, do not install the
+Automated releases carry a signature identity pinning the release workflow on
+the `main` branch. The workflow's exact-tag and main-ancestry guards, together
+with build provenance attestations, bind that release to its version tag.
+Tag-pushed releases, including releases through v0.5.4 and manual hotfix tags,
+keep the tag-pinned identity form. Releases through v0.5.3 were signed before
+the repository moved to the `firacloudtech` organisation, so the identity
+regexp accepts both owner paths. If any verification fails, do not install the
 artifact.
 
 ## Manual local build
@@ -86,11 +100,11 @@ identical.
 
 ## Release checklist
 
-- [ ] Update the `server.json` version and OCI package pin. Publish the registry
-  entry after the release image is available, following
-  [registry-submission.md](registry-submission.md).
+- [ ] Update the `server.json` version and OCI package pin; the automated
+  release flow publishes the registry entry after the image is available.
+  See [registry-submission.md](registry-submission.md) for package requirements.
 - [ ] `go test ./...` and `make cross` green.
-- [ ] Tag pushed; workflow succeeded; signature and SBOM assets present.
+- [ ] Release tag exists; workflow succeeded; signature and SBOM assets present.
 - [ ] `scripts/check-release-assets.sh <tag>` passes.
 - [ ] `cosign verify-blob` passes from a clean machine.
 - [ ] `gh attestation verify <archive> --repo firacloudtech/enki` passes.

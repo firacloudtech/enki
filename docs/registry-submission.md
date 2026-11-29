@@ -14,7 +14,8 @@ Status: the live official registry entry is `io.github.yogenpoonudurai/enki`
 to the `firacloudtech` organisation. This `server.json` carries the org name
 and org ghcr path; the org entry can be published once the first org release
 image exists, after which the personal-namespace entry should be retired.
-Re-publish after each release-prep version bump.
+The automated release flow publishes the org entry after each new image
+release; see [release.md](release.md#cut-a-release).
 
 ## Packaged distribution (OCI)
 
@@ -46,11 +47,13 @@ Re-publish after each release-prep version bump.
 
 ## Official MCP Registry (preview)
 
-Publishing the org entry is automated by `.github/workflows/publish-registry.yml`:
-dispatch it from `main` **after** the release workflow for the image version
-pinned in `server.json` has completed. The job downloads a cosign-verified
-`mcp-publisher`, authenticates with GitHub OIDC, validates `server.json`, and
-publishes. No secrets are involved.
+Publishing the org entry is automated by `.github/workflows/publish-registry.yml`.
+It is called automatically by `auto-release.yml` immediately after the
+release workflow for the new image succeeds, and can also be dispatched
+manually from `main` when needed (only valid **after** the release workflow
+for the image version pinned in `server.json` has completed). The job
+downloads a cosign-verified `mcp-publisher`, authenticates with GitHub OIDC,
+validates `server.json`, and publishes. No secrets are involved.
 
 Verify:
 

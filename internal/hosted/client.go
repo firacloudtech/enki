@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yogenpoonudurai/enki/internal/ai"
-	"github.com/yogenpoonudurai/enki/internal/version"
+	"github.com/firacloudtech/enki/internal/ai"
+	"github.com/firacloudtech/enki/internal/version"
 )
 
 const (

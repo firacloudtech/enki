@@ -13,7 +13,7 @@ import (
 
 	"github.com/tailscale/hujson"
 
-	"github.com/yogenpoonudurai/enki/internal/fingerprint"
+	"github.com/firacloudtech/enki/internal/fingerprint"
 )
 
 // Apply executes (or, when dryRun is true, validates) a single action.

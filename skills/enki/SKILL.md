@@ -15,7 +15,7 @@ findings or commands: run the tool and report exactly what it returns.
    ```bash
    command -v enki || command -v enki-mcp
    ```
-   If neither exists, tell the user to install enki (Go: `go install github.com/yogenpoonudurai/enki/cmd/enki@latest`) and stop.
+   If neither exists, tell the user to install enki (Go: `go install github.com/firacloudtech/enki/cmd/enki@latest`) and stop.
 
 2. **Scan.**
    ```bash

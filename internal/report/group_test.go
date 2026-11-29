@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/finding"
 )
 
 func sbomFinding(pkg, advisory string, sev finding.Severity) finding.Finding {

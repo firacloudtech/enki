@@ -7,9 +7,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/report"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/report"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 func sampleReport() *report.Report {

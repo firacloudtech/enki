@@ -2,20 +2,23 @@
 
 `server.json` at the repository root is metadata for the local **stdio** MCP
 server (`enki-mcp`). Its packaged distribution is the multi-arch OCI image
-`ghcr.io/yogenpoonudurai/enki-mcp:<Version>`, built by goreleaser on every
+`ghcr.io/firacloudtech/enki-mcp:<Version>`, built by goreleaser on every
 release tag (see `Dockerfile.mcp`). It deliberately carries no remote registry
 entry: hosted MCP is a separate paid surface published from a private
 repository, not from the open core. `enki-mcp --http` is a self-host option
 for your own LAN or tailnet (see [getting-started.md](getting-started.md)),
 not a hosted endpoint, and must not be registered as a remote server.
 
-Status: published to the official registry as `io.github.yogenpoonudurai/enki`
-(2026-11-29, v0.5.3, status `active`). Re-publish after each release-prep
-version bump with `mcp-publisher publish`.
+Status: the live official registry entry is `io.github.yogenpoonudurai/enki`
+(2026-11-29, v0.5.3, status `active`), published before the repository moved
+to the `firacloudtech` organisation. This `server.json` carries the org name
+and org ghcr path; the org entry can be published once the first org release
+image exists, after which the personal-namespace entry should be retired.
+Re-publish after each release-prep version bump.
 
 ## Packaged distribution (OCI)
 
-- The release workflow pushes `ghcr.io/yogenpoonudurai/enki-mcp:<Version>`
+- The release workflow pushes `ghcr.io/firacloudtech/enki-mcp:<Version>`
   (linux/amd64 + linux/arm64 manifest) via the goreleaser `dockers_v2` pipe.
 - Two Dockerfiles, on purpose: `Dockerfile.mcp` is the goreleaser variant that
   stages pre-cross-compiled binaries from the build context, and the root
@@ -24,7 +27,7 @@ version bump with `mcp-publisher publish`.
   Registry, which analyzes the root `Dockerfile`). Both carry the same
   ownership label.
 - The image must carry the label
-  `io.modelcontextprotocol.server.name=io.github.yogenpoonudurai/enki`;
+  `io.modelcontextprotocol.server.name=io.github.firacloudtech/enki`;
   the registry uses it to verify image ownership. Set in `Dockerfile.mcp`;
   do not remove.
 - `server.json` `packages[].identifier` pins the exact image version (the
@@ -35,7 +38,7 @@ version bump with `mcp-publisher publish`.
   registry install without extra configuration audits an empty container, not
   the user's machine. Users who want host visibility must edit the generated
   client config to bind-mount what they scan and run as their own uid, e.g.
-  `docker run -i --rm -u "$(id -u):$(id -g)" -v "$HOME":/workspace --workdir /workspace ghcr.io/yogenpoonudurai/enki-mcp:<Version>`
+  `docker run -i --rm -u "$(id -u):$(id -g)" -v "$HOME":/workspace --workdir /workspace ghcr.io/firacloudtech/enki-mcp:<Version>`
   (the default nonroot user cannot read private paths like `~/.ssh`). The
   `go install` and release-binary paths are the mount-free alternative; point
   users at getting-started.md when directory listings offer only the
@@ -56,13 +59,17 @@ mcp-publisher publish
 Verify:
 
 ```bash
-curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.yogenpoonudurai/enki"
+curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.firacloudtech/enki"
 ```
 
 Notes:
 
 - Publishing does not happen via a PR to the registry repository; use the CLI.
 - With GitHub auth the name must start with `io.github.<your-username>/`.
+  The device-flow login authenticates your personal account, so it cannot
+  claim `io.github.firacloudtech/`; the registry accepts an organisation
+  namespace when publishing from GitHub Actions (OIDC) on that
+  organisation's repository.
 - Publish only after the release tag whose image version is pinned in
   `server.json` has completed (the registry importer pulls the image to
   verify the ownership label). Do not point the entry at the paid hosted
@@ -107,8 +114,11 @@ through the vendor's web UI; none of them can be automated from CI.
   server, which is the same hosted-instance decision Smithery is blocked on.
   Keep Auto-Release off. "No recent usage" and "No related servers" are
   adoption signals, not configuration.
-- Status: submitted 2026-11-29 and approved the same day. Live listing:
-  `https://glama.ai/mcp/servers/yogenpoonudurai/enki` (HTTP 200).
+- Status: submitted 2026-11-29 and approved the same day. Listing live at
+  `https://glama.ai/mcp/servers/yogenpoonudurai/enki` (HTTP 200). Verified
+  2026-11-29: after the organisation transfer the listing path does not
+  redirect (`firacloudtech/enki` is 404), so re-add the listing under the
+  org and re-run the claim flow.
 
 ### Smithery
 
@@ -122,7 +132,7 @@ through the vendor's web UI; none of them can be automated from CI.
   Do not point Smithery at the paid hosted endpoint to work around it.
 - If that decision is approved, the flow is: sign up on smithery.ai, add the
   server from the GitHub repository, and supply a deployable definition, i.e.
-  the ghcr image `ghcr.io/yogenpoonudurai/enki-mcp:<Version>` with a stdio
+  the ghcr image `ghcr.io/firacloudtech/enki-mcp:<Version>` with a stdio
   transport, or a Dockerfile that builds `./cmd/enki-mcp`. Then verify the
   deployment with their CLI.
 - The public documentation could not be confirmed: the `smithery.ai/docs`
@@ -182,12 +192,22 @@ Long:
 - [x] No remote endpoint is published from this repository.
 - [x] `mcp-publisher validate` passes for the current schema.
 - [x] OCI image with ownership label is wired into goreleaser and release CI.
-- [x] Release for the pinned image version has completed (`v0.5.3`).
+- [ ] Release for the pinned image version has completed (first org-path
+      release: `v0.5.4`).
 - [x] `mcp-publisher publish` run; entry verified via registry search API.
+      (personal namespace, pre-move)
+- [ ] Registry: publish `io.github.firacloudtech/enki` via GitHub Actions OIDC
+      once `v0.5.4` ships; verify via the search API.
+- [ ] Registry: retire `io.github.yogenpoonudurai/enki` after the org entry is
+      active.
+- [ ] Docker MCP Catalog: update `docker/mcp-registry` PR `source.project` to
+      `https://github.com/firacloudtech/enki` and re-pin `source.commit` to a
+      post-move commit.
 - [x] Demo GIF and getting-started link are live.
 - [x] mcp.so: skipped; paid-only intake verified 2026-11-29.
 - [x] Glama: submitted via "Add MCP Server" and approved 2026-11-29.
-- [x] Glama: listing live at `glama.ai/mcp/servers/yogenpoonudurai/enki`.
+- [ ] Glama: listing live at `glama.ai/mcp/servers/firacloudtech/enki`
+      (re-add under the org; the personal-path listing remains live until then).
 - [ ] Glama: re-run the Claim flow after `glama.json` merges so the discovery
       score picks it up, and confirm Auto-Release is off.
 - [ ] Smithery: hosted-instance decision made (blocked by policy until then).

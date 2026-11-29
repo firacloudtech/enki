@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/ai"
+	"github.com/firacloudtech/enki/internal/ai"
 )
 
 func testPayload() *ai.Payload {

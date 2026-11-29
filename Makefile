@@ -5,7 +5,7 @@ endif
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
-MODULE  := github.com/yogenpoonudurai/enki
+MODULE  := github.com/firacloudtech/enki
 CONTAINER ?= $(shell command -v docker 2>/dev/null || command -v podman 2>/dev/null)
 CONTAINER_KIND := $(notdir $(CONTAINER))
 IMAGE ?= enki-dev

@@ -32,20 +32,24 @@ path: [quickstart.md](quickstart.md).
 
 ```bash
 # from source (Go 1.27.0+)
-go install github.com/yogenpoonudurai/enki/cmd/enki@latest
-go install github.com/yogenpoonudurai/enki/cmd/enki-mcp@latest    # MCP server for agents
+go install github.com/firacloudtech/enki/cmd/enki@latest
+go install github.com/firacloudtech/enki/cmd/enki-mcp@latest    # MCP server for agents
 
 # or as a container (stdio MCP server image, linux amd64/arm64; tagged per release)
-docker run -i --rm ghcr.io/yogenpoonudurai/enki-mcp:0.5.3
+docker run -i --rm ghcr.io/firacloudtech/enki-mcp:<Version>
 
 # or from a checkout
 make build            # bin/enki, bin/enki-mcp
 ```
 
+Images for releases up to v0.5.3 were published before the repository moved to
+the `firacloudtech` organisation and remain only under
+`ghcr.io/yogenpoonudurai/enki-mcp`; org-path tags start with the next release.
+
 The container path runs the MCP server inside Docker, so by default it only sees
 the container filesystem. To scan your own machine through it, add bind mounts to
 the client configuration, for example
-`docker run -i --rm -u "$(id -u):$(id -g)" -v "$HOME":/workspace --workdir /workspace ghcr.io/yogenpoonudurai/enki-mcp:0.5.3`
+`docker run -i --rm -u "$(id -u):$(id -g)" -v "$HOME":/workspace --workdir /workspace ghcr.io/firacloudtech/enki-mcp:<Version>`
 (or mount just the project you want audited). The `-u` flag matters: the image
 defaults to the nonroot user, which cannot read private paths such as `~/.ssh`
 that the secret rules inspect. The `go install` and release-binary paths scan the
@@ -248,7 +252,7 @@ WantedBy=multi-user.target
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: yogenpoonudurai/enki@v0.5.3
+- uses: firacloudtech/enki@v0.5.3
   with:
     args: "--scope project --fail-on high --deps ai --modules mcp,secrets,agent-permissions"
 ```

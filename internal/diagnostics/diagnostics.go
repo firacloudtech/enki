@@ -12,7 +12,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/yogenpoonudurai/enki/internal/platform"
+	"github.com/firacloudtech/enki/internal/platform"
 )
 
 // Report is the capability/limitation context for this machine.

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/finding"
 )
 
 // CycloneDX is a minimal CycloneDX 1.5 BOM.

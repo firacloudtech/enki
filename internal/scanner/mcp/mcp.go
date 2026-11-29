@@ -10,11 +10,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/yogenpoonudurai/enki/internal/collector"
-	"github.com/yogenpoonudurai/enki/internal/configutil"
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
-	"github.com/yogenpoonudurai/enki/internal/secretlib"
+	"github.com/firacloudtech/enki/internal/collector"
+	"github.com/firacloudtech/enki/internal/configutil"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/secretlib"
 )
 
 const moduleName = "mcp"

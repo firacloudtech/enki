@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/yogenpoonudurai/enki/internal/remediate"
+	"github.com/firacloudtech/enki/internal/remediate"
 )
 
 func newUndoCmd() *cobra.Command {

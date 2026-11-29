@@ -10,13 +10,13 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/yogenpoonudurai/enki/internal/ai"
-	"github.com/yogenpoonudurai/enki/internal/remediate"
-	"github.com/yogenpoonudurai/enki/internal/rules"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
-	"github.com/yogenpoonudurai/enki/internal/scanner/sbom"
-	"github.com/yogenpoonudurai/enki/internal/scanrun"
-	"github.com/yogenpoonudurai/enki/internal/version"
+	"github.com/firacloudtech/enki/internal/ai"
+	"github.com/firacloudtech/enki/internal/remediate"
+	"github.com/firacloudtech/enki/internal/rules"
+	"github.com/firacloudtech/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/scanner/sbom"
+	"github.com/firacloudtech/enki/internal/scanrun"
+	"github.com/firacloudtech/enki/internal/version"
 )
 
 // New builds the enki MCP server with all tools registered.

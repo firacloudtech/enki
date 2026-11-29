@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/yogenpoonudurai/enki/internal/diagnostics"
+	"github.com/firacloudtech/enki/internal/diagnostics"
 )
 
 func newDoctorCmd() *cobra.Command {

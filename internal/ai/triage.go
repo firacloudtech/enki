@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yogenpoonudurai/enki/internal/diagnostics"
-	"github.com/yogenpoonudurai/enki/internal/report"
-	"github.com/yogenpoonudurai/enki/internal/secretlib"
+	"github.com/firacloudtech/enki/internal/diagnostics"
+	"github.com/firacloudtech/enki/internal/report"
+	"github.com/firacloudtech/enki/internal/secretlib"
 )
 
 const (

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 func TestParseRequirements(t *testing.T) {

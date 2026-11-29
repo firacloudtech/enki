@@ -160,11 +160,11 @@ PY
 # --- Linux release archive from the quickstart ------------------------------
 VERSION="$(sed -n 's/^VERSION=\([0-9][0-9.]*\)$/\1/p' "$ROOT/docs/quickstart.md" | head -1)"
 [ -n "$VERSION" ] || { echo "could not read VERSION from docs/quickstart.md" >&2; exit 1; }
-BASE="https://github.com/yogenpoonudurai/enki/releases/download/v${VERSION}"
+BASE="https://github.com/firacloudtech/enki/releases/download/v${VERSION}"
 if ! curl -fsIL -o /dev/null "$BASE/enki_${VERSION}_linux_amd64.tar.gz"; then
   echo "note: v${VERSION} archive is not published yet; verifying v0.3.0 archive format instead"
   VERSION=0.3.0
-  BASE="https://github.com/yogenpoonudurai/enki/releases/download/v${VERSION}"
+  BASE="https://github.com/firacloudtech/enki/releases/download/v${VERSION}"
 fi
 (
   cd "$WORK/release"
@@ -182,8 +182,8 @@ ok "quickstart Linux archive + checksum (v${VERSION})"
 # --- go install @latest -----------------------------------------------------
 (
   export GOBIN="$WORK/gobin"
-  go install github.com/yogenpoonudurai/enki/cmd/enki@latest
-  go install github.com/yogenpoonudurai/enki/cmd/enki-mcp@latest
+  go install github.com/firacloudtech/enki/cmd/enki@latest
+  go install github.com/firacloudtech/enki/cmd/enki-mcp@latest
   "$WORK/gobin/enki" version >/dev/null
   test -x "$WORK/gobin/enki-mcp"
 )

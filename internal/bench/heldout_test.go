@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yogenpoonudurai/enki/internal/rules"
+	"github.com/firacloudtech/enki/internal/rules"
 )
 
 var strictHeldout = flag.Bool("strict", false, "fail on held-out baseline drift")

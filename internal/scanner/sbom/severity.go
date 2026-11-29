@@ -4,7 +4,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/finding"
 )
 
 var (

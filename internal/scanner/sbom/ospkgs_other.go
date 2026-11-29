@@ -5,7 +5,7 @@ package sbom
 import (
 	"context"
 
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 // inventoryOSPackages is Linux-only; other platforms report the gap.

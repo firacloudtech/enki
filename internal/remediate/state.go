@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yogenpoonudurai/enki/internal/fingerprint"
-	"github.com/yogenpoonudurai/enki/internal/platform"
+	"github.com/firacloudtech/enki/internal/fingerprint"
+	"github.com/firacloudtech/enki/internal/platform"
 )
 
 const (

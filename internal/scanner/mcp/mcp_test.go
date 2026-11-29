@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yogenpoonudurai/enki/internal/collector"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/collector"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 func TestUnpinnedPackage(t *testing.T) {

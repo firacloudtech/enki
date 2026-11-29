@@ -21,16 +21,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yogenpoonudurai/enki/internal/collector"
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/rules"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
-	"github.com/yogenpoonudurai/enki/internal/scanner/agentcfg"
-	"github.com/yogenpoonudurai/enki/internal/scanner/aiendpoint"
-	"github.com/yogenpoonudurai/enki/internal/scanner/mcp"
-	"github.com/yogenpoonudurai/enki/internal/scanner/model"
-	"github.com/yogenpoonudurai/enki/internal/scanner/sbom"
-	"github.com/yogenpoonudurai/enki/internal/scanner/secrets"
+	"github.com/firacloudtech/enki/internal/collector"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/rules"
+	"github.com/firacloudtech/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/scanner/agentcfg"
+	"github.com/firacloudtech/enki/internal/scanner/aiendpoint"
+	"github.com/firacloudtech/enki/internal/scanner/mcp"
+	"github.com/firacloudtech/enki/internal/scanner/model"
+	"github.com/firacloudtech/enki/internal/scanner/sbom"
+	"github.com/firacloudtech/enki/internal/scanner/secrets"
 )
 
 var (

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 const maxOSPackages = 10000

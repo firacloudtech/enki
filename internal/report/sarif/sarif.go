@@ -6,8 +6,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/report"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/report"
 )
 
 const schemaURL = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -146,7 +146,7 @@ func Build(rep *report.Report) document {
 			Tool: tool{Driver: driver{
 				Name:           "enki",
 				Version:        rep.Tool.Version,
-				InformationURI: "https://github.com/yogenpoonudurai/enki",
+				InformationURI: "https://github.com/firacloudtech/enki",
 				Rules:          rules,
 			}},
 			Results:    results,

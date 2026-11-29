@@ -3,7 +3,7 @@
 // and keeps IDs, modules, and severities documented in one place.
 package rules
 
-import "github.com/yogenpoonudurai/enki/internal/finding"
+import "github.com/firacloudtech/enki/internal/finding"
 
 // Version identifies the built-in rule pack in reports.
 const Version = "builtin-1"

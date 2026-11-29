@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/yogenpoonudurai/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/scanner"
 )
 
 // LookupAdvisories queries OSV for an inventory and returns merged advisories

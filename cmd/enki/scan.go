@@ -8,16 +8,16 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/yogenpoonudurai/enki/internal/finding"
-	"github.com/yogenpoonudurai/enki/internal/platform"
-	"github.com/yogenpoonudurai/enki/internal/report"
-	"github.com/yogenpoonudurai/enki/internal/report/asciireport"
-	"github.com/yogenpoonudurai/enki/internal/report/jsonout"
-	"github.com/yogenpoonudurai/enki/internal/report/ocsf"
-	"github.com/yogenpoonudurai/enki/internal/report/plain"
-	"github.com/yogenpoonudurai/enki/internal/report/sarif"
-	"github.com/yogenpoonudurai/enki/internal/scanner"
-	"github.com/yogenpoonudurai/enki/internal/scanrun"
+	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/platform"
+	"github.com/firacloudtech/enki/internal/report"
+	"github.com/firacloudtech/enki/internal/report/asciireport"
+	"github.com/firacloudtech/enki/internal/report/jsonout"
+	"github.com/firacloudtech/enki/internal/report/ocsf"
+	"github.com/firacloudtech/enki/internal/report/plain"
+	"github.com/firacloudtech/enki/internal/report/sarif"
+	"github.com/firacloudtech/enki/internal/scanner"
+	"github.com/firacloudtech/enki/internal/scanrun"
 )
 
 type scanOptions struct {

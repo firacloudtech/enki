@@ -1,7 +1,7 @@
 # Held-out benchmark against the v0.5.1 release binary
 
 > **Target:** the actual `v0.5.1` release binary (`0.5.1`, commit `87cd9f6`), not the source tree. 
-> Release: [v0.5.1](https://github.com/yogenpoonudurai/enki/releases/tag/v0.5.1) · Source-tree report: [benchmark-heldout-v0.5.1.md](benchmark-heldout-v0.5.1.md).
+> Release: [v0.5.1](https://github.com/firacloudtech/enki/releases/tag/v0.5.1) · Source-tree report: [benchmark-heldout-v0.5.1.md](benchmark-heldout-v0.5.1.md).
 > Extracted from `enki_0.5.1_linux_amd64.tar.gz`; the archive checksum, cosign signature, and provenance were verified before this run. The harness never imports enki scanner code.
 
 ## Method

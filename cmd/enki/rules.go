@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/yogenpoonudurai/enki/internal/rules"
-	"github.com/yogenpoonudurai/enki/internal/scanrun"
+	"github.com/firacloudtech/enki/internal/rules"
+	"github.com/firacloudtech/enki/internal/scanrun"
 )
 
 func newRulesCmd() *cobra.Command {

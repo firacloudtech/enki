@@ -15,11 +15,11 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/yogenpoonudurai/enki/internal/ai"
-	"github.com/yogenpoonudurai/enki/internal/hosted"
-	"github.com/yogenpoonudurai/enki/internal/platform"
-	"github.com/yogenpoonudurai/enki/internal/remediate"
-	"github.com/yogenpoonudurai/enki/internal/report"
+	"github.com/firacloudtech/enki/internal/ai"
+	"github.com/firacloudtech/enki/internal/hosted"
+	"github.com/firacloudtech/enki/internal/platform"
+	"github.com/firacloudtech/enki/internal/remediate"
+	"github.com/firacloudtech/enki/internal/report"
 )
 
 type triageOptions struct {

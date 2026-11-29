@@ -1,4 +1,4 @@
-module github.com/yogenpoonudurai/enki
+module github.com/firacloudtech/enki
 
 go 1.27.0
 

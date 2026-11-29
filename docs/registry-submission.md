@@ -47,10 +47,8 @@ each new image release; see [release.md](release.md#cut-a-release).
 ## Official MCP Registry (preview)
 
 Publishing the org entry is automated by `.github/workflows/publish-registry.yml`.
-It is called automatically by `auto-release.yml` immediately after the
-release workflow for the new image succeeds, and can also be dispatched
-manually from `main` when needed (only valid **after** the release workflow
-for the image version pinned in `server.json` has completed). The job
+It is called by `auto-release.yml` immediately after the release workflow for
+the new image succeeds through the reusable workflow interface. The job
 downloads a cosign-verified `mcp-publisher`, authenticates with GitHub OIDC,
 validates `server.json`, and publishes. No secrets are involved.
 
@@ -205,16 +203,21 @@ Long:
       the registry rejects private images).
 - [x] Registry: retired `io.github.yogenpoonudurai/enki` (v0.5.3 `deprecated`,
       message "Moved to io.github.firacloudtech/enki").
-- [ ] Docker MCP Catalog: update `docker/mcp-registry` PR `source.project` to
-      `https://github.com/firacloudtech/enki` and re-pin `source.commit` to a
-      post-move commit.
+- [x] Docker MCP Catalog: PR
+      [docker/mcp-registry#7907](https://github.com/docker/mcp-registry/pull/7907)
+      sets `source.project` to `https://github.com/firacloudtech/enki` and
+      re-pins `source.commit` to `1c2dd32` (the post-move `main` head);
+      validator run [30384007665](https://github.com/docker/mcp-registry/actions/runs/30384007665)
+      is green, awaiting Docker maintainer review.
 - [x] Demo GIF and getting-started link are live.
 - [x] mcp.so: skipped; paid-only intake verified 2026-11-29.
 - [x] Glama: submitted via "Add MCP Server" and approved 2026-11-29.
-- [ ] Glama: listing live at `glama.ai/mcp/servers/firacloudtech/enki`
-      (re-add under the org; the personal-path listing remains live until then).
-- [ ] Glama: re-run the Claim flow after `glama.json` merges so the discovery
-      score picks it up, and confirm Auto-Release is off.
+- [ ] Glama: re-add/claim the listing under the org at
+      `glama.ai/mcp/servers/firacloudtech/enki`; the transferred org path
+      returned 404 on 2026-11-29 and the personal-path listing remains live
+      until the org listing is active.
+- [ ] Glama: after re-adding, re-run the Claim flow so the discovery score
+      picks up `glama.json`, and confirm Auto-Release is off.
 - [ ] Smithery: hosted-instance decision made (blocked by policy until then).
-- [ ] Docker MCP Catalog: root `Dockerfile` merged to `main`, then
-      `servers/enki/server.yaml` PR opened against `docker/mcp-registry`.
+- [x] Docker MCP Catalog: root `Dockerfile` is on `main` and
+      `servers/enki/server.yaml` is in PR #7907; awaiting maintainer review.

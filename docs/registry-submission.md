@@ -46,15 +46,11 @@ Re-publish after each release-prep version bump.
 
 ## Official MCP Registry (preview)
 
-```bash
-# install (macOS/Linux, amd64/arm64)
-curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" \
-  | tar xz mcp-publisher && sudo mv mcp-publisher /usr/local/bin/
-
-mcp-publisher validate        # validates server.json
-mcp-publisher login github    # device flow; uses your GitHub identity
-mcp-publisher publish
-```
+Publishing the org entry is automated by `.github/workflows/publish-registry.yml`:
+dispatch it from `main` **after** the release workflow for the image version
+pinned in `server.json` has completed. The job downloads a cosign-verified
+`mcp-publisher`, authenticates with GitHub OIDC, validates `server.json`, and
+publishes. No secrets are involved.
 
 Verify:
 
@@ -69,7 +65,12 @@ Notes:
   The device-flow login authenticates your personal account, so it cannot
   claim `io.github.firacloudtech/`; the registry accepts an organisation
   namespace when publishing from GitHub Actions (OIDC) on that
-  organisation's repository.
+  organisation's repository. That is why the workflow, not the laptop CLI,
+  publishes the org entry.
+- The device flow remains useful for personal-namespace maintenance, e.g.
+  retiring the pre-move entry once the org entry is active:
+  `mcp-publisher login github` then
+  `mcp-publisher status --status deprecated --message "Moved to io.github.firacloudtech/enki" --all-versions io.github.yogenpoonudurai/enki`.
 - Publish only after the release tag whose image version is pinned in
   `server.json` has completed (the registry importer pulls the image to
   verify the ownership label). Do not point the entry at the paid hosted

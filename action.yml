@@ -7,7 +7,7 @@ branding:
 
 inputs:
   version:
-    description: Release tag to install, for example v0.5.3 (defaults to the action ref when it is a tag).
+    description: Release tag to install, for example v0.5.4 (defaults to the action ref when it is a tag).
     required: false
     default: ""
   args:

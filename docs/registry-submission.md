@@ -69,30 +69,33 @@ Checked 2026-11-29: publication to the official MCP Registry did **not** seed
 any of these three. Each needs its own logged-in submission, done by a human
 through the vendor's web UI; none of them can be automated from CI.
 
-### mcp.so
+### mcp.so: skipped (paid-only)
 
-- Sign in with GitHub, then open `https://mcp.so/submit?type=server`.
-- The form has one required field: the repository URL
-  (`https://github.com/yogenpoonudurai/enki`). Name and description are
-  inferred from the repo; paste the short copy block below if it asks for one.
-- Free submissions sit in a review queue. The one-time $39 tier publishes
-  immediately, adds a verified badge, featured placement, and a dofollow link.
-- Submit the local stdio server only.
-  `enki-mcp --http` is a self-host option, so do not file it under the site's
-  "Remote Server" type.
+- Verified 2026-11-29: new server listings are paywalled. The form at
+  `https://mcp.so/submit?type=server` requires the one-time $39 fee; the paid
+  option cannot be unchecked, even when signed in with GitHub.
+- The former free intake path (the `chatmcp/mcp-directory` GitHub repository)
+  is now only the site's source code; it has no listing contribution process.
+- Decision: skip. The fee buys an SEO backlink and a verified badge, not
+  discovery by security-tool users; the official registry and Glama are the
+  surfaces that matter. Revisit only if a free path returns.
 
 ### Glama
 
 - Sign in, open `https://glama.ai/mcp/servers`, click "Add MCP Server", and
   enter the same GitHub repository URL.
+- The form asks for Name, a 1-2 sentence Description (use the short copy block
+  below), and the repository URL. Choose the repository tab, not "Hosted
+  endpoint": users run `enki-mcp` themselves.
 - Glama then scans, scores, and ranks the repository itself (license, quality,
   maintenance, Tool Definition Quality Score), so the README and the tool
-  descriptions in `enki-mcp` are the listing copy; there is no long-form
-  description field to fill.
+  descriptions in `enki-mcp` drive the listing grades.
 - It claims to be a superset of the official registry but indexes on its own
   cadence, so keep the manual add rather than waiting for propagation.
-- A listing appears under `glama.ai/mcp/servers/<owner>/<repo>` once the scan
-  finishes.
+- Status: submitted 2026-11-29 and acknowledged by Glama ("pending review",
+  decision arrives by email). `glama.ai/mcp/servers/yogenpoonudurai/enki`
+  returns 404 until approved; re-check after the decision and tick the
+  checklist below.
 
 ### Smithery
 
@@ -147,6 +150,9 @@ Long:
 - [x] Release for the pinned image version has completed (`v0.5.3`).
 - [x] `mcp-publisher publish` run; entry verified via registry search API.
 - [x] Demo GIF and getting-started link are live.
-- [ ] mcp.so: stdio server submitted via `/submit?type=server`.
-- [ ] Glama: repository added via "Add MCP Server" and scan verified.
+- [x] mcp.so: skipped; paid-only intake verified 2026-11-29.
+- [x] Glama: submitted via "Add MCP Server" 2026-11-29; confirmation email
+      received, pending review.
+- [ ] Glama: listing live at `glama.ai/mcp/servers/yogenpoonudurai/enki`
+      (check after the review email).
 - [ ] Smithery: hosted-instance decision made (blocked by policy until then).

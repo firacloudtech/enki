@@ -13,6 +13,7 @@ name: Publish MCP Registry entry
 
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

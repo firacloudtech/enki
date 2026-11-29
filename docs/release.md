@@ -67,7 +67,7 @@ were removed from `v0.3.0` and `v0.4.0`; see [open-core.md](open-core.md).
 cosign verify-blob checksums.txt \
   --certificate checksums.txt.pem \
   --signature checksums.txt.sig \
-  --certificate-identity-regexp '^https://github\.com/(yogenpoonudurai|firacloudtech)/enki/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-identity-regexp '^https://github\.com/(yogenpoonudurai|firacloudtech)/enki/\.github/workflows/release\.yml@refs/(tags/v|heads/main)' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 # 2. verify the archive matches the signed checksum

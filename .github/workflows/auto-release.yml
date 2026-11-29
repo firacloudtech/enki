@@ -2,23 +2,25 @@ name: auto release
 
 # Merging a release-prep PR into main is the human release decision.
 # This workflow carries out the rest: when the version in server.json has
-# no corresponding v* tag, create and push the tag, run the release
-# workflow on it, then publish the MCP Registry entry once the image exists.
+# no corresponding v* tag, create and push the tag, call the release
+# workflow, then publish the MCP Registry entry once the image exists.
 
 on:
   push:
     branches: [main]
 
 permissions:
-  contents: write   # push the release tag
-  actions: write    # dispatch release.yml and publish-registry.yml
+  contents: write
+  id-token: write
+  attestations: write
+  packages: write
 
 concurrency:
   group: auto-release
   cancel-in-progress: false
 
 jobs:
-  release:
+  tag:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -53,41 +55,12 @@ jobs:
           git tag "$TAG"
           git push origin "refs/tags/${TAG}"
 
-      - name: Run release workflow and wait
-        if: steps.drift.outputs.skip == 'false'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.drift.outputs.tag }}
-        run: |
-          set -euo pipefail
-          # A GITHUB_TOKEN tag push does not fire push events, so the
-          # release workflow must be dispatched explicitly.
-          dispatched_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          gh workflow run release.yml --ref "$TAG"
-          id=""
-          for _ in $(seq 1 30); do
-            id="$(gh run list --workflow release.yml --branch "$TAG" --event workflow_dispatch --limit 20 --json databaseId,event,createdAt --jq --arg dispatched_at "$dispatched_at" '[.[] | select(.event == "workflow_dispatch" and .createdAt >= $dispatched_at)][0].databaseId // empty')"
-            [ -n "$id" ] && break
-            sleep 10
-          done
-          [ -n "$id" ] || { echo "::error::release run never appeared for ${TAG}"; exit 1; }
-          echo "watching release run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${id}"
-          gh run watch "$id" --exit-status --interval 30
+  release:
+    needs: tag
+    if: needs.tag.outputs.skip == 'false'
+    uses: ./.github/workflows/release.yml
 
-      - name: Publish MCP Registry entry and wait
-        if: steps.drift.outputs.skip == 'false'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          dispatched_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          gh workflow run publish-registry.yml --ref main
-          id=""
-          for _ in $(seq 1 30); do
-            id="$(gh run list --workflow publish-registry.yml --branch main --event workflow_dispatch --limit 20 --json databaseId,event,createdAt --jq --arg dispatched_at "$dispatched_at" '[.[] | select(.event == "workflow_dispatch" and .createdAt >= $dispatched_at)][0].databaseId // empty')"
-            [ -n "$id" ] && break
-            sleep 10
-          done
-          [ -n "$id" ] || { echo "::error::publish-registry run never appeared"; exit 1; }
-          echo "watching registry run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${id}"
-          gh run watch "$id" --exit-status --interval 20
+  publish-registry:
+    needs: [tag, release]
+    if: needs.tag.outputs.skip == 'false'
+    uses: ./.github/workflows/publish-registry.yml

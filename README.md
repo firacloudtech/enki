@@ -1,5 +1,12 @@
 # enki — AI configuration and exposure scanner
 
+[![release](https://img.shields.io/github/v/release/yogenpoonudurai/enki)](https://github.com/yogenpoonudurai/enki/releases)
+[![license](https://img.shields.io/github/license/yogenpoonudurai/enki)](LICENSE)
+[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.yogenpoonudurai%2Fenki-blue)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.yogenpoonudurai/enki)
+[![Available on Glama](https://glama.ai/mcp/servers/yogenpoonudurai/enki/badge)](https://glama.ai/mcp/servers/yogenpoonudurai/enki)
+[![Install in VS Code](https://img.shields.io/badge/Install_in_VS_Code-0078D4?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522enki%2522%252C%2522command%2522%253A%2522enki-mcp%2522%257D)
+[![Install in Cursor](https://img.shields.io/badge/Install_in_Cursor-753BFF?logo=cursor&logoColor=white)](cursor://anysphere.cursor-deeplink/mcp/install?name=enki&config=eyJjb21tYW5kIjoiZW5raS1tY3AifQ==)
+
 enki is a single static binary that audits the AI configuration and exposure
 surface of developer laptops and servers: exposed inference endpoints, MCP
 server configuration, agent permissions, provider secrets, unsafe model
@@ -143,7 +150,10 @@ PR-gate walkthrough: [docs/ci-quickstart.md](docs/ci-quickstart.md).
 - **Agent Skill and local MCP:** [skills/enki/SKILL.md](skills/enki/SKILL.md)
   and `enki-mcp` (stdio tools for Claude Code, Cursor, and other agents;
   optional self-hosted Streamable HTTP endpoint for a LAN or tailnet scanner:
-  `enki-mcp --http <tailnet-ip>:8080 --token <secret>`).
+  `enki-mcp --http <tailnet-ip>:8080 --token <secret>`). The VS Code and
+  Cursor badges at the top register the server with one click; they launch
+  `enki-mcp` from your `PATH`, so install the binary first
+  (`go install github.com/yogenpoonudurai/enki/cmd/enki-mcp@latest`).
 - **Hosted triage (paid, optional):** the open-source CLI includes the client
   for the separate hosted service: `enki triage --hosted --consent` and
   `enki account`. Configure `ENKI_CLOUD_URL` and `ENKI_CLOUD_TOKEN`. Details:

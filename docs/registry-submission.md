@@ -117,11 +117,12 @@ through the vendor's web UI; none of them can be automated from CI.
   server, which is the same hosted-instance decision Smithery is blocked on.
   Keep Auto-Release off. "No recent usage" and "No related servers" are
   adoption signals, not configuration.
-- Status: submitted 2026-11-29 and approved the same day. Listing live at
-  `https://glama.ai/mcp/servers/yogenpoonudurai/enki` (HTTP 200). Verified
-  2026-11-29: after the organisation transfer the listing path does not
-  redirect (`firacloudtech/enki` is 404), so re-add the listing under the
-  org and re-run the claim flow.
+- Status: submitted 2026-11-29 and approved the same day. After the
+  organisation transfer the listing was re-created under the org: it is live
+  at `https://glama.ai/mcp/servers/firacloudtech/enki` (HTTP 200) with the
+  claimed marker and "verified by Glama" badge, and the personal path
+  `yogenpoonudurai/enki` now 301-redirects to it. Re-verified 2026-11-30.
+  Auto-Release confirmed off by the maintainer in the admin page.
 
 ### Smithery
 
@@ -214,12 +215,12 @@ Long:
 - [x] Demo GIF and getting-started link are live.
 - [x] mcp.so: skipped; paid-only intake verified 2026-11-29.
 - [x] Glama: submitted via "Add MCP Server" and approved 2026-11-29.
-- [ ] Glama: re-add/claim the listing under the org at
-      `glama.ai/mcp/servers/firacloudtech/enki`; the transferred org path
-      returned 404 on 2026-11-29 and the personal-path listing remains live
-      until the org listing is active.
-- [ ] Glama: after re-adding, re-run the Claim flow so the discovery score
-      picks up `glama.json`, and confirm Auto-Release is off.
+- [x] Glama: listing live under the org at
+      `glama.ai/mcp/servers/firacloudtech/enki` (HTTP 200, claimed and
+      "verified by Glama"); the personal path `yogenpoonudurai/enki` now
+      301-redirects to it (verified 2026-11-30).
+- [x] Glama: Claim flow covers the org listing so the discovery score picks
+      up `glama.json`, and Auto-Release is off (confirmed 2026-11-30).
 - [ ] Smithery: hosted-instance decision made (blocked by policy until then).
 - [x] Docker MCP Catalog: root `Dockerfile` is on `main` and
       `servers/enki/server.yaml` is in PR #7907; awaiting maintainer review.

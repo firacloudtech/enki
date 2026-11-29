@@ -122,7 +122,8 @@ through the vendor's web UI; none of them can be automated from CI.
   at `https://glama.ai/mcp/servers/firacloudtech/enki` (HTTP 200) with the
   claimed marker and "verified by Glama" badge, and the personal path
   `yogenpoonudurai/enki` now 301-redirects to it. Re-verified 2026-11-30.
-  Auto-Release confirmed off by the maintainer in the admin page.
+  The listing description carries the short copy block below (updated
+  2026-11-30). Auto-Release confirmed off by the maintainer in the admin page.
 
 ### Smithery
 

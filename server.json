@@ -7,5 +7,14 @@
     "url": "https://github.com/yogenpoonudurai/enki",
     "source": "github"
   },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/yogenpoonudurai/enki-mcp:0.5.3",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
   "version": "0.5.3"
 }

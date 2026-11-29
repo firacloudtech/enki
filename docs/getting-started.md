@@ -35,6 +35,9 @@ path: [quickstart.md](quickstart.md).
 go install github.com/yogenpoonudurai/enki/cmd/enki@latest
 go install github.com/yogenpoonudurai/enki/cmd/enki-mcp@latest    # MCP server for agents
 
+# or as a container (stdio MCP server image, linux amd64/arm64; tagged per release)
+docker run -i --rm ghcr.io/yogenpoonudurai/enki-mcp:0.5.3
+
 # or from a checkout
 make build            # bin/enki, bin/enki-mcp
 ```

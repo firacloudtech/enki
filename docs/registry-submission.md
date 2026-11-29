@@ -9,13 +9,12 @@ repository, not from the open core. `enki-mcp --http` is a self-host option
 for your own LAN or tailnet (see [getting-started.md](getting-started.md)),
 not a hosted endpoint, and must not be registered as a remote server.
 
-Status: the live official registry entry is `io.github.yogenpoonudurai/enki`
-(2026-11-29, v0.5.3, status `active`), published before the repository moved
-to the `firacloudtech` organisation. This `server.json` carries the org name
-and org ghcr path; the org entry can be published once the first org release
-image exists, after which the personal-namespace entry should be retired.
-The automated release flow publishes the org entry after each new image
-release; see [release.md](release.md#cut-a-release).
+Status: the live official registry entry is `io.github.firacloudtech/enki`
+(2026-11-29, v0.5.4, status `active`), published from GitHub Actions via OIDC
+after the first org-path release. The pre-move personal entry
+`io.github.yogenpoonudurai/enki` (v0.5.3) is `deprecated` with a pointer to
+the org entry. The automated release flow re-publishes the org entry after
+each new image release; see [release.md](release.md#cut-a-release).
 
 ## Packaged distribution (OCI)
 
@@ -196,14 +195,16 @@ Long:
 - [x] No remote endpoint is published from this repository.
 - [x] `mcp-publisher validate` passes for the current schema.
 - [x] OCI image with ownership label is wired into goreleaser and release CI.
-- [ ] Release for the pinned image version has completed (first org-path
-      release: `v0.5.4`).
+- [x] Release for the pinned image version has completed (first org-path
+      release: `v0.5.4`, 2026-11-29).
 - [x] `mcp-publisher publish` run; entry verified via registry search API.
       (personal namespace, pre-move)
-- [ ] Registry: publish `io.github.firacloudtech/enki` via GitHub Actions OIDC
-      once `v0.5.4` ships; verify via the search API.
-- [ ] Registry: retire `io.github.yogenpoonudurai/enki` after the org entry is
-      active.
+- [x] Registry: published `io.github.firacloudtech/enki` via GitHub Actions
+      OIDC after `v0.5.4`; verified `active` via the search API. The ghcr
+      package had to be made public first (org packages default to private;
+      the registry rejects private images).
+- [x] Registry: retired `io.github.yogenpoonudurai/enki` (v0.5.3 `deprecated`,
+      message "Moved to io.github.firacloudtech/enki").
 - [ ] Docker MCP Catalog: update `docker/mcp-registry` PR `source.project` to
       `https://github.com/firacloudtech/enki` and re-pin `source.commit` to a
       post-move commit.

@@ -92,6 +92,15 @@ through the vendor's web UI; none of them can be automated from CI.
   descriptions in `enki-mcp` drive the listing grades.
 - It claims to be a superset of the official registry but indexes on its own
   cadence, so keep the manual add rather than waiting for propagation.
+- `glama.json` at the repository root declares maintainers (the schema accepts
+  only `$schema` and `maintainers`). After changing it, re-run the Claim
+  ownership flow so Glama re-reads the file.
+- Admin "Discovery score" checklist: `glama.json`, README, license, and
+  maintenance are satisfiable from the repository. "No Glama release" is
+  deliberate: Releases/Auto-Release make Glama host a deployed instance of the
+  server, which is the same hosted-instance decision Smithery is blocked on.
+  Keep Auto-Release off. "No recent usage" and "No related servers" are
+  adoption signals, not configuration.
 - Status: submitted 2026-11-29 and approved the same day. Live listing:
   `https://glama.ai/mcp/servers/yogenpoonudurai/enki` (HTTP 200).
 
@@ -151,4 +160,6 @@ Long:
 - [x] mcp.so: skipped; paid-only intake verified 2026-11-29.
 - [x] Glama: submitted via "Add MCP Server" and approved 2026-11-29.
 - [x] Glama: listing live at `glama.ai/mcp/servers/yogenpoonudurai/enki`.
+- [ ] Glama: re-run the Claim flow after `glama.json` merges so the discovery
+      score picks it up, and confirm Auto-Release is off.
 - [ ] Smithery: hosted-instance decision made (blocked by policy until then).

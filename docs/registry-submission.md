@@ -11,10 +11,12 @@ not a hosted endpoint, and must not be registered as a remote server.
 
 Status: the live official registry entry is `io.github.firacloudtech/enki`
 (2026-11-29, v0.5.4, status `active`), published from GitHub Actions via OIDC
-after the first org-path release. The pre-move personal entry
-`io.github.yogenpoonudurai/enki` (v0.5.3) is `deprecated` with a pointer to
-the org entry. The automated release flow re-publishes the org entry after
-each new image release; see [release.md](release.md#cut-a-release).
+after the ghcr package was made public in publish-registry.yml run
+[46287777530](https://github.com/firacloudtech/enki/actions/runs/46287777530).
+The pre-move personal entry `io.github.yogenpoonudurai/enki` (v0.5.3) is
+`deprecated` with message "Moved to io.github.firacloudtech/enki". The
+automated release flow re-publishes the org entry after each new image
+release; see [release.md](release.md#cut-a-release).
 
 ## Packaged distribution (OCI)
 

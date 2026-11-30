@@ -444,7 +444,7 @@ func TestDiscoverBunLockSatisfiesLockfileCheck(t *testing.T) {
 		t.Fatalf("packages = %+v", ps)
 	}
 	for _, g := range gaps {
-		if strings.Contains(g.Reason, "without an npm/yarn/pnpm/bun lockfile") {
+		if strings.Contains(g.Reason, "manifest without a resolving lockfile") {
 			t.Fatalf("bun.lock should resolve the lockfile gap: %+v", g)
 		}
 	}

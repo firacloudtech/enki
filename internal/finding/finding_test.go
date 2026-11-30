@@ -57,6 +57,59 @@ func TestInstanceIDsAreUniqueAndStable(t *testing.T) {
 	}
 }
 
+// One dependency manifest yields many advisories at the same path, so identity
+// components beyond the location have to reach the instance ID.
+func TestIdentityComponentsSeparateSameLocationFindings(t *testing.T) {
+	loc := Location{Path: "requirements.txt"}
+	a := NewWithIdentity("SBOM-001", "sbom", "t", "d", SeverityHigh, ConfidenceHigh, loc, "PyPI", "torch", "2.0.1", "CVE-2024-1")
+	b := NewWithIdentity("SBOM-001", "sbom", "t", "d", SeverityHigh, ConfidenceHigh, loc, "PyPI", "langchain", "1.0.0", "CVE-2024-2")
+	c := NewWithIdentity("SBOM-001", "sbom", "t", "d", SeverityHigh, ConfidenceHigh, loc, "PyPI", "torch", "2.0.1", "CVE-2024-1")
+	if a.ID == b.ID {
+		t.Fatalf("distinct packages collide: %s", a.ID)
+	}
+	if a.ID != c.ID {
+		t.Fatalf("identity must be stable: %s vs %s", a.ID, c.ID)
+	}
+	if !strings.HasPrefix(a.ID, "SBOM-001-") {
+		t.Fatalf("ID should keep the rule prefix: %s", a.ID)
+	}
+	if len(a.ID) != len("SBOM-001-")+8 {
+		t.Fatalf("unexpected ID length: %s", a.ID)
+	}
+	// No identity components means the historical ID, so existing modules are
+	// unaffected.
+	if got, want := NewWithIdentity("SEC-001", "m", "t", "d", SeverityHigh, ConfidenceHigh, Location{Path: "/x", Line: 3}),
+		New("SEC-001", "m", "t", "d", SeverityHigh, ConfidenceHigh, Location{Path: "/x", Line: 3}); got.ID != want.ID {
+		t.Fatalf("empty identity changed the ID: %s vs %s", got.ID, want.ID)
+	}
+}
+
+func TestSortTiesOnInstanceID(t *testing.T) {
+	loc := Location{Path: "requirements.txt"}
+	fs := []Finding{
+		NewWithIdentity("SBOM-001", "sbom", "b", "d", SeverityHigh, ConfidenceHigh, loc, "PyPI", "b", "1"),
+		NewWithIdentity("SBOM-001", "sbom", "a", "d", SeverityHigh, ConfidenceHigh, loc, "PyPI", "a", "1"),
+		NewWithIdentity("SBOM-001", "sbom", "c", "d", SeverityHigh, ConfidenceHigh, loc, "PyPI", "c", "1"),
+	}
+	Sort(fs)
+	first := append([]Finding(nil), fs...)
+	for i := 0; i < 50; i++ {
+		Sort(fs)
+	}
+	for i := range fs {
+		if fs[i].ID != first[i].ID {
+			t.Fatalf("sort is not stable across equal keys: %s vs %s", fs[i].ID, first[i].ID)
+		}
+	}
+	ids := map[string]bool{}
+	for _, f := range fs {
+		if ids[f.ID] {
+			t.Fatalf("duplicate ID after sort: %+v", fs)
+		}
+		ids[f.ID] = true
+	}
+}
+
 func TestSort(t *testing.T) {
 	fs := []Finding{
 		{RuleID: "B", Severity: SeverityLow},

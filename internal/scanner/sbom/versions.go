@@ -62,6 +62,17 @@ func splitVersion(v string) ([]int, string) {
 	return nums, pre
 }
 
+// sortableVersions reports whether compareVersions is meaningful for an
+// ecosystem. Registry ecosystems use dotted releases; OS packaging versions
+// carry epochs and distro suffixes that the dotted comparison cannot order.
+func sortableVersions(ecosystem string) bool {
+	switch ecosystem {
+	case "PyPI", "npm", "Go", "crates.io", "NuGet":
+		return true
+	}
+	return false
+}
+
 // maxFixedVersion picks the highest version-like fixed entry (commit hashes
 // are filtered out).
 func maxFixedVersion(fixed []string) string {
@@ -75,7 +86,7 @@ func maxFixedVersion(fixed []string) string {
 }
 
 func packageVersionKey(p Pkg) string {
-	return p.Ecosystem + "|" + strings.ToLower(p.Name) + "@" + p.Version
+	return nameKey(p.Ecosystem, p.Name) + "@" + p.Version
 }
 
 // upgradeCommand returns the package-manager command that upgrades pkg to at

@@ -58,6 +58,15 @@ func (m *Module) Run(sc *scanner.Context) ([]finding.Finding, []scanner.Coverage
 		selected = append(selected, p)
 	}
 	if len(selected) == 0 {
+		reason := fmt.Sprintf("%d discovered package(s) were outside the selected dependency scope; no advisory lookup ran", len(pkgs))
+		if len(pkgs) == 0 {
+			reason = "no supported dependency manifests or inventories were discovered; no advisory lookup ran"
+		}
+		gaps = append(gaps, scanner.CoverageGap{
+			Module: moduleName,
+			Kind:   scanner.GapNotApplicable,
+			Reason: reason,
+		})
 		return nil, gaps, nil
 	}
 	if len(selected) > maxPackages {
@@ -73,7 +82,7 @@ func (m *Module) Run(sc *scanner.Context) ([]finding.Finding, []scanner.Coverage
 
 	queries := make([]Query, len(selected))
 	for i, p := range selected {
-		queries[i] = Query{Name: p.Name, Version: p.Version, Ecosystem: p.Ecosystem}
+		queries[i] = Query{Name: osvName(p), Version: p.Version, Ecosystem: p.Ecosystem}
 	}
 	results, err := m.client.QueryBatch(sc.Ctx, queries)
 	if err != nil {
@@ -84,6 +93,7 @@ func (m *Module) Run(sc *scanner.Context) ([]finding.Finding, []scanner.Coverage
 		})
 		return nil, gaps, nil
 	}
+	batchCoverage(&gaps, results, len(selected))
 
 	var hits []advisoryHit
 	for i, ids := range results {
@@ -109,25 +119,8 @@ func (m *Module) Run(sc *scanner.Context) ([]finding.Finding, []scanner.Coverage
 			Reason: fmt.Sprintf("%d advisory detail request(s) failed; those CVEs are unreported", failed),
 		})
 	}
-	advList := make([]*Advisory, 0, len(advByID))
-	for _, a := range advByID {
-		advList = append(advList, a)
-	}
-	m.client.Enrich(sc.Ctx, advList)
-
-	// The same vulnerability is published under several IDs (GHSA, PYSEC,
-	// CVE...). Group by CVE alias and keep one merged advisory per group.
-	byKey := map[string]*Advisory{}
-	idToKey := map[string]string{}
-	for _, a := range advList {
-		k := groupKey(a)
-		idToKey[a.ID] = k
-		if rep, ok := byKey[k]; ok {
-			mergeAdvisory(rep, a)
-			continue
-		}
-		byKey[k] = a
-	}
+	byKey, idToKey := groupAdvisories(advByID, func(advs []*Advisory) { m.client.Enrich(sc.Ctx, advs) })
+	staleCoverage(&gaps, byKey)
 
 	var out []finding.Finding
 	seen := map[string]bool{}
@@ -155,12 +148,12 @@ func (m *Module) Run(sc *scanner.Context) ([]finding.Finding, []scanner.Coverage
 		if adv == nil {
 			continue
 		}
-		key := h.pkg.Ecosystem + "|" + strings.ToLower(h.pkg.Name) + "@" + h.pkg.Version + "|" + idToKey[h.id]
+		key := packageVersionKey(h.pkg) + "|" + idToKey[h.id]
 		if seen[key] {
 			continue
 		}
 		seen[key] = true
-		out = append(out, advisoryFinding(h.pkg, adv, pkgFixed[packageVersionKey(h.pkg)]))
+		out = append(out, advisoryFinding(h.pkg, adv, idToKey[h.id], pkgFixed[packageVersionKey(h.pkg)]))
 	}
 	sc.Emit(scanner.Progress{Module: moduleName, State: scanner.StateRunning,
 		Detail: fmt.Sprintf("%d packages · %d advisories", len(selected), len(byKey))})
@@ -224,16 +217,134 @@ func (m *Module) fetchAdvisories(ctx context.Context, ids []string) (map[string]
 	return out, failed
 }
 
-func groupKey(a *Advisory) string {
-	for _, alias := range a.Aliases {
-		if strings.HasPrefix(strings.ToUpper(alias), "CVE-") {
-			return strings.ToUpper(alias)
+// groupAdvisories merges advisories that describe the same vulnerability and
+// returns the representative per canonical key plus each ID's key. Advisories
+// are visited in ID order and merged into the smallest-ID member, so the result
+// never depends on map iteration order.
+func groupAdvisories(advByID map[string]*Advisory, enrich func([]*Advisory)) (map[string]*Advisory, map[string]string) {
+	advList := make([]*Advisory, 0, len(advByID))
+	for _, a := range advByID {
+		advList = append(advList, a)
+	}
+	sort.Slice(advList, func(i, j int) bool { return advList[i].ID < advList[j].ID })
+	if enrich != nil {
+		enrich(advList)
+	}
+
+	// One vulnerability is published under several IDs (GHSA, PYSEC, CVE...) and
+	// a record may claim a CVE that another record lists only as an alias, so
+	// merge records sharing any CVE rather than matching on one alias alone.
+	parent := map[string]string{}
+	var find func(string) string
+	find = func(x string) string {
+		if _, ok := parent[x]; !ok {
+			parent[x] = x
+			return x
+		}
+		if parent[x] != x {
+			parent[x] = find(parent[x])
+		}
+		return parent[x]
+	}
+	union := func(a, b string) {
+		ra, rb := find(a), find(b)
+		if ra == rb {
+			return
+		}
+		if rb < ra {
+			ra, rb = rb, ra
+		}
+		parent[rb] = ra
+	}
+	keyOf := make(map[string]string, len(advList))
+	for _, a := range advList {
+		k := groupKey(a)
+		for _, c := range cveIdentity(a) {
+			union(k, c)
+		}
+		keyOf[a.ID] = k
+	}
+
+	grouped := map[string][]*Advisory{}
+	for _, a := range advList {
+		root := find(keyOf[a.ID])
+		grouped[root] = append(grouped[root], a)
+	}
+
+	byKey := make(map[string]*Advisory, len(grouped))
+	idToKey := make(map[string]string, len(advList))
+	for root, members := range grouped {
+		rep := members[0]
+		byKey[root] = rep
+		for _, a := range members {
+			idToKey[a.ID] = root
+			if a == rep {
+				continue
+			}
+			mergeAdvisory(rep, a)
 		}
 	}
-	if strings.HasPrefix(strings.ToUpper(a.ID), "CVE-") {
-		return strings.ToUpper(a.ID)
+	return byKey, idToKey
+}
+
+// groupKey is the canonical identity of one advisory: its lowest CVE when it has
+// one, otherwise its own ID.
+func groupKey(a *Advisory) string {
+	if cves := cveIdentity(a); len(cves) > 0 {
+		return cves[0]
 	}
 	return a.ID
+}
+
+// cveIdentity lists every CVE an advisory claims through its ID or aliases,
+// sorted so the canonical key does not depend on alias array order.
+func cveIdentity(a *Advisory) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, v := range append([]string{a.ID}, a.Aliases...) {
+		u := strings.ToUpper(strings.TrimSpace(v))
+		if strings.HasPrefix(u, "CVE-") && !seen[u] {
+			seen[u] = true
+			out = append(out, u)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// batchCoverage reports queries the OSV batch endpoint never answered. An
+// answered query with no advisories is a clean result; an unanswered one is a
+// blind spot and must not be reported as clean.
+func batchCoverage(gaps *[]scanner.CoverageGap, results [][]string, total int) {
+	missing := 0
+	for i := 0; i < total; i++ {
+		if i >= len(results) || results[i] == nil {
+			missing++
+		}
+	}
+	if missing > 0 {
+		*gaps = append(*gaps, scanner.CoverageGap{
+			Module: moduleName,
+			Kind:   scanner.GapNetwork,
+			Reason: fmt.Sprintf("%d of %d package queries went unanswered; those packages are unreported, not clean", missing, total),
+		})
+	}
+}
+
+func staleCoverage(gaps *[]scanner.CoverageGap, advisories map[string]*Advisory) {
+	stale := 0
+	for _, a := range advisories {
+		if a.Stale {
+			stale++
+		}
+	}
+	if stale > 0 {
+		*gaps = append(*gaps, scanner.CoverageGap{
+			Module: moduleName,
+			Kind:   scanner.GapNetwork,
+			Reason: fmt.Sprintf("%d advisory detail(s) came from the stale local cache; fixed versions and severity may be out of date", stale),
+		})
+	}
 }
 
 func mergeAdvisory(dst, src *Advisory) {
@@ -254,6 +365,10 @@ func mergeAdvisory(dst, src *Advisory) {
 	for _, f := range src.Fixed {
 		dst.Fixed = appendUnique(dst.Fixed, f)
 	}
+	for _, r := range src.Refs {
+		dst.Refs = appendUnique(dst.Refs, r)
+	}
+	dst.Stale = dst.Stale || src.Stale
 }
 
 func appendUnique(list []string, v string) []string {
@@ -307,9 +422,18 @@ func bump(s finding.Severity) finding.Severity {
 	return s
 }
 
-func advisoryFinding(pkg Pkg, a *Advisory, bestFixed string) finding.Finding {
+func advisoryFinding(pkg Pkg, a *Advisory, advKey, bestFixed string) finding.Finding {
 	sev := finalSeverity(a)
 	fixed := printableFixed(a.Fixed)
+	// An upgrade candidate is only advice if it resolves the installed version.
+	// A merged advisory can carry a fixed event from another affected range, so
+	// a value at or below the installed release is reported as unavailable
+	// rather than as a fix. OS packaging versions (epochs, distro suffixes) are
+	// not comparable with the dotted helper and keep their published candidate.
+	unresolved := bestFixed != "" && sortableVersions(pkg.Ecosystem) && compareVersions(bestFixed, pkg.Version) <= 0
+	if unresolved {
+		bestFixed = ""
+	}
 	title := fmt.Sprintf("%s %s is affected by %s", pkg.Name, pkg.Version, a.ID)
 	desc := a.Summary
 	if desc == "" {
@@ -318,7 +442,11 @@ func advisoryFinding(pkg Pkg, a *Advisory, bestFixed string) finding.Finding {
 	if desc == "" {
 		desc = "A known vulnerability affects this dependency version."
 	}
-	f := finding.New("SBOM-001", moduleName, title, desc, sev, finding.ConfidenceHigh, finding.Location{Path: pkg.Source})
+	// The manifest path alone is shared by every dependency in it, so the
+	// package and advisory identity must be part of the instance ID.
+	f := finding.NewWithIdentity("SBOM-001", moduleName, title, desc, sev, finding.ConfidenceHigh,
+		finding.Location{Path: pkg.Source},
+		pkg.Ecosystem, normalizeName(pkg.Ecosystem, pkg.Name), pkg.Version, advKey)
 
 	ev := []string{fmt.Sprintf("%s %s (%s)", pkg.Name, pkg.Version, pkg.Ecosystem), "advisory: " + a.ID}
 	if len(a.Aliases) > 0 {
@@ -326,6 +454,8 @@ func advisoryFinding(pkg Pkg, a *Advisory, bestFixed string) finding.Finding {
 	}
 	if bestFixed != "" {
 		ev = append(ev, "fixed: "+bestFixed)
+	} else if unresolved {
+		ev = append(ev, "no fixed release above the installed version")
 	} else if len(fixed) > 0 {
 		ev = append(ev, "fixed: "+strings.Join(fixed, ", "))
 	}

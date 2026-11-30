@@ -49,9 +49,17 @@ type Advisory struct {
 	KEV      bool             `json:"kev,omitempty"`
 	EPSS     float64          `json:"epss,omitempty"`
 	CVSS     float64          `json:"cvss,omitempty"`
+	// Stale marks an advisory served from an expired cache entry because the
+	// live lookup failed. It is internal: the scan turns it into a coverage gap
+	// rather than reporting it as a current result.
+	Stale bool `json:"-"`
 }
 
 // Client abstracts OSV for testing.
+//
+// QueryBatch must return one entry per query, in the same order. A nil entry
+// means the upstream response did not answer that query, which is not a clean
+// result; a non-nil empty entry means the package has no known advisories.
 type Client interface {
 	QueryBatch(ctx context.Context, qs []Query) ([][]string, error)
 	Advisory(ctx context.Context, id string) (*Advisory, error)
@@ -162,6 +170,8 @@ func (c *httpClient) Advisory(ctx context.Context, id string) (*Advisory, error)
 	var raw osvVuln
 	if err := c.doJSON(ctx, http.MethodGet, osvBase+"/v1/vulns/"+url.PathEscape(id), nil, &raw); err != nil {
 		if cached != nil {
+			// Stale fallback: the record may no longer reflect current OSV data.
+			cached.Stale = true
 			return cached, nil
 		}
 		return nil, err

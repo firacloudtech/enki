@@ -174,6 +174,47 @@ func TestReviewCommandTreatsIncompleteCoverageAsNotAPass(t *testing.T) {
 	}
 }
 
+// TestReviewCommandWritesReportAlongsideAFailure covers the CI contract: the
+// summary has to exist even when the process exits non-zero, and --json must not
+// crowd it out of the artifact.
+func TestReviewCommandWritesReportAlongsideAFailure(t *testing.T) {
+	withStubClient(t, &stubClient{
+		ids: map[string][]string{"torch@2.0.1": {"GHSA-T"}},
+		adv: map[string]*sbom.Advisory{"GHSA-T": {ID: "GHSA-T", Severity: finding.SeverityHigh, Fixed: []string{"2.2.0"}}},
+	})
+	base, head := reviewFixture(t, "langchain==1.0.0\n", "torch==2.0.1\n")
+	dir := t.TempDir()
+	report := filepath.Join(dir, "enki-review.txt")
+
+	out, err := runReviewCmd(t, "--base-dir", base, "--head-dir", head, "--fail-on", "high", "--json", "--report", report)
+	if !errors.Is(err, errThreshold) {
+		t.Fatalf("err = %v, want the threshold exit:\n%s", err, out)
+	}
+	var res review.Result
+	if jerr := json.Unmarshal([]byte(out), &res); jerr != nil {
+		t.Fatalf("stdout must stay pure JSON: %v\n%s", jerr, out)
+	}
+	data, rerr := os.ReadFile(report)
+	if rerr != nil {
+		t.Fatalf("report was not written: %v", rerr)
+	}
+	summary := string(data)
+	if !strings.Contains(summary, "verdict: introduced") || !strings.Contains(summary, "torch@2.0.1") {
+		t.Fatalf("report is not the human summary:\n%s", summary)
+	}
+
+	out, err = runReviewCmd(t, "--base-dir", base, "--head-dir", head, "--report", report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "verdict: introduced") {
+		t.Fatalf("the introduction is still reported without a threshold gate:\n%s", out)
+	}
+	if data, rerr := os.ReadFile(report); rerr != nil || string(data) != out {
+		t.Fatalf("report must match the plain summary: %v\n%s", rerr, data)
+	}
+}
+
 // unansweredClient models an OSV batch response that omits a query.
 type unansweredClient struct{}
 

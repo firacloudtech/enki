@@ -29,6 +29,7 @@ type reviewCmdOptions struct {
 	includeDev bool
 	failOn     string
 	asJSON     bool
+	reportPath string
 }
 
 func newReviewCmd() *cobra.Command {
@@ -58,6 +59,7 @@ func newReviewCmd() *cobra.Command {
 	f.BoolVar(&o.includeDev, "include-dev", true, "include dev dependencies")
 	f.StringVar(&o.failOn, "fail-on", "none", "exit 1 when the change introduces a finding at or above this severity (critical|high|medium|low|info|none)")
 	f.BoolVar(&o.asJSON, "json", false, "emit the versioned review result as JSON")
+	f.StringVar(&o.reportPath, "report", "", "also write the human-readable summary to this file")
 	return cmd
 }
 
@@ -100,6 +102,15 @@ func runReview(cmd *cobra.Command, o *reviewCmdOptions) error {
 		return werr
 	}
 
+	// Written before the verdict is turned into an exit code: a blocked or
+	// incomplete review is exactly the case a CI annotation needs to describe.
+	if o.reportPath != "" {
+		if rerr := writeReviewReport(o.reportPath, res); rerr != nil {
+			return rerr
+		}
+		fmt.Fprintf(os.Stderr, "review summary written to %s\n", o.reportPath)
+	}
+
 	if res.Verdict.Status == review.VerdictIncomplete {
 		return errReviewIncomplete
 	}
@@ -107,4 +118,16 @@ func runReview(cmd *cobra.Command, o *reviewCmdOptions) error {
 		return errThreshold
 	}
 	return nil
+}
+
+func writeReviewReport(path string, res *review.Result) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if werr := res.Write(f); werr != nil {
+		f.Close()
+		return werr
+	}
+	return f.Close()
 }

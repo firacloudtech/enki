@@ -492,10 +492,10 @@ func resolution(key affectedKey, head *side) string {
 
 func (r *Result) judge(threshold *finding.Severity, base, head *side) Verdict {
 	v := Verdict{Status: VerdictClear, Pass: true}
-	if !r.Complete {
+	if blocking := blockingGaps(r.Coverage); len(blocking) > 0 {
 		v.Status = VerdictIncomplete
 		v.Pass = false
-		v.Reason = fmt.Sprintf("%d coverage gap(s) affect this comparison; an incomplete review is not a pass", len(r.Coverage))
+		v.Reason = fmt.Sprintf("%d coverage gap(s) affect this comparison; an incomplete review is not a pass", len(blocking))
 		return v
 	}
 	if len(base.pkgs) == 0 && len(head.pkgs) == 0 {
@@ -530,16 +530,22 @@ func (r *Result) hasIntroducedAtOrAbove(threshold finding.Severity) bool {
 	return false
 }
 
-// coverageComplete reports whether every gap was a declared non-applicability.
-// Permission, unsupported, truncated, network and error gaps leave the outcome
-// unknown, and an unknown outcome is not a pass.
-func coverageComplete(gaps []Gap) bool {
+// blockingGaps are the gaps that leave the outcome unknown. Permission,
+// unsupported, truncated, network and error gaps mean the comparison could not be
+// made; a declared non-applicability is a complete answer to a question that was
+// asked, so it does not block a verdict.
+func blockingGaps(gaps []Gap) []Gap {
+	out := make([]Gap, 0, len(gaps))
 	for _, g := range gaps {
 		if g.Kind != scanner.GapNotApplicable {
-			return false
+			out = append(out, g)
 		}
 	}
-	return true
+	return out
+}
+
+func coverageComplete(gaps []Gap) bool {
+	return len(blockingGaps(gaps)) == 0
 }
 
 func dedupeGaps(gaps []Gap) []Gap {
@@ -688,8 +694,16 @@ func (r *Result) Write(w io.Writer) error {
 	}
 	if len(r.Coverage) > 0 {
 		b.WriteString("\ncoverage gaps:\n")
-		for _, g := range r.Coverage {
-			fmt.Fprintf(&b, "  [%s/%s] %s\n", safe(g.Side), safe(g.Kind), safe(g.Reason))
+		for i, g := range r.Coverage {
+			if i == maxRenderedRows {
+				fmt.Fprintf(&b, "  ... %d further gap(s) are in the JSON result only\n", len(r.Coverage)-i)
+				break
+			}
+			note := " · blocks the verdict"
+			if g.Kind == scanner.GapNotApplicable {
+				note = " · informational"
+			}
+			fmt.Fprintf(&b, "  [%s/%s] %s%s\n", safe(g.Side), safe(g.Kind), safe(g.Reason), note)
 		}
 	}
 	if r.Truncated {
@@ -699,9 +713,6 @@ func (r *Result) Write(w io.Writer) error {
 	return err
 }
 
-// sections groups items by outcome and manifest. One line per advisory keeps the
-// advisory identity visible, which is what a reviewer searches or files, while the
-// grouping keeps a broad dependency bump from filling the summary.
 // qualifiedCount keeps a classification from reading like a confirmed outcome when
 // the comparison could not complete: an unreadable side makes every introduction
 // and resolution unverified, not a fix.
@@ -713,6 +724,9 @@ func (r *Result) qualifiedCount() string {
 	return out
 }
 
+// sections groups items by outcome and manifest. One line per advisory keeps the
+// advisory identity visible, which is what a reviewer searches or files, while the
+// grouping keeps a broad dependency bump from filling the summary.
 func sections(items []Item) string {
 	var b strings.Builder
 	written := 0

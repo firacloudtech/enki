@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/firacloudtech/enki/internal/finding"
+	"github.com/firacloudtech/enki/internal/scanner"
 	"github.com/firacloudtech/enki/internal/scanner/sbom"
 )
 
@@ -354,6 +356,40 @@ func TestIncompleteCoverageIsNotAPass(t *testing.T) {
 	}
 	if !attributed {
 		t.Fatalf("advisory gap not attributed to its source: %+v", res.Coverage)
+	}
+}
+
+// TestOnlyBlockingGapsCountAgainstTheVerdict keeps a declared non-applicability from
+// inflating an incomplete verdict: a reviewer needs to know which gaps blocked the
+// comparison, not how many notes the scanner made.
+func TestOnlyBlockingGapsCountAgainstTheVerdict(t *testing.T) {
+	dir := t.TempDir()
+	base := filepath.Join(dir, "base")
+	head := filepath.Join(dir, "head")
+	write(t, base, "requirements.txt", "requests==2.31.0\n")
+	write(t, head, "package-lock.json", "{")
+	o := opts(base, head, &fakeClient{})
+	o.Deps = "ai"
+	res, err := Run(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocking := 0
+	for _, g := range res.Coverage {
+		if g.Kind != scanner.GapNotApplicable {
+			blocking++
+		}
+	}
+	if blocking == 0 || blocking == len(res.Coverage) {
+		t.Fatalf("fixture must produce both blocking and informational gaps: %+v", res.Coverage)
+	}
+	want := fmt.Sprintf("%d coverage gap(s) affect this comparison", blocking)
+	if !strings.Contains(res.Verdict.Reason, want) {
+		t.Fatalf("verdict reason = %q, want %q", res.Verdict.Reason, want)
+	}
+	out := mustRender(t, res)
+	if !strings.Contains(out, "blocks the verdict") || !strings.Contains(out, "informational") {
+		t.Fatalf("summary does not separate gap kinds:\n%s", out)
 	}
 }
 

@@ -406,9 +406,7 @@ func (c *httpClient) doJSON(ctx context.Context, method, rawURL string, body, ou
 			return nil
 		}
 		lastErr = err
-		var se *httpStatusError
-		retryable := errors.As(err, &se) && (se.code == http.StatusTooManyRequests || se.code >= 500)
-		if !retryable {
+		if !retryableError(err) {
 			return err
 		}
 		delay := time.Duration(250*(1<<attempt)+rand.IntN(250)) * time.Millisecond
@@ -419,6 +417,19 @@ func (c *httpClient) doJSON(ctx context.Context, method, rawURL string, body, ou
 		}
 	}
 	return lastErr
+}
+
+// retryableError decides whether another attempt can plausibly succeed. Transport
+// failures are included because a review gate that reports "unknown" on the first
+// connection reset is a gate that gets turned off; a cancelled context and a 4xx
+// answer will not change on retry.
+func retryableError(err error) bool {
+	var se *httpStatusError
+	if errors.As(err, &se) {
+		return se.code == http.StatusTooManyRequests || se.code >= http.StatusInternalServerError
+	}
+	var ue *url.Error
+	return errors.As(err, &ue) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
 }
 
 func (c *httpClient) doJSONOnce(ctx context.Context, method, rawURL string, body, out any) error {

@@ -37,6 +37,9 @@ func parseNuGetLock(data []byte) ([]Pkg, error) {
 			out = append(out, Pkg{
 				Name: name, Version: dep.Resolved, Ecosystem: "NuGet",
 				Direct: dep.Type == "Direct",
+				// The lock records directness but not the development split, which
+				// only the project file's package groups carry.
+				Occurrences: []Occurrence{{Direct: dep.Type == "Direct", DevUnknown: true}},
 			})
 		}
 	}
@@ -71,7 +74,10 @@ func parseProjectAssets(data []byte) ([]Pkg, error) {
 			continue
 		}
 		seen[name+"@"+ver] = true
-		out = append(out, Pkg{Name: name, Version: ver, Ecosystem: "NuGet"})
+		out = append(out, Pkg{
+			Name: name, Version: ver, Ecosystem: "NuGet",
+			Occurrences: []Occurrence{{DevUnknown: true}},
+		})
 	}
 	return out, nil
 }

@@ -16,7 +16,12 @@ func parseCargoLock(data []byte) []Pkg {
 	var name, version, source string
 	flush := func() {
 		if inBlock && name != "" && version != "" && source != "" {
-			out = append(out, Pkg{Name: name, Version: version, Ecosystem: "crates.io"})
+			// Cargo.lock lists resolved packages without the dev-dependency split
+			// that only Cargo.toml carries.
+			out = append(out, Pkg{
+				Name: name, Version: version, Ecosystem: "crates.io",
+				Occurrences: []Occurrence{{DevUnknown: true}},
+			})
 		}
 		name, version, source = "", "", ""
 	}

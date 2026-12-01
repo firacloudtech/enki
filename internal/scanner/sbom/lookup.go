@@ -6,8 +6,41 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/firacloudtech/enki/internal/finding"
 	"github.com/firacloudtech/enki/internal/scanner"
 )
+
+// IdentityKey is the ecosystem-normalized (name, version) identity of a
+// package. Two spellings of one package share it, so it is the key used to
+// deduplicate advisory queries and to compare two snapshots.
+func IdentityKey(p Pkg) string { return packageVersionKey(p) }
+
+// NameKey is the ecosystem-normalized identity of a package without its
+// version, which is how a change comparison follows one dependency across an
+// upgrade.
+func NameKey(p Pkg) string { return nameKey(p.Ecosystem, p.Name) }
+
+// CompareVersions orders two dotted releases. It returns -1, 0, or 1 and is not
+// meaningful for OS packaging versions, which sortableVersions reports.
+func CompareVersions(a, b string) int { return compareVersions(a, b) }
+
+// AdvisorySeverity is the severity a dependency finding is reported at, after
+// KEV and EPSS uplift.
+func AdvisorySeverity(a *Advisory) finding.Severity { return finalSeverity(a) }
+
+// FixedCandidate is the highest release the advisory says fixes p. It is empty
+// when no known release beats the installed version, because such a candidate
+// would not resolve the finding.
+func FixedCandidate(p Pkg, a *Advisory) string {
+	best := maxFixedVersion(a.Fixed)
+	if best == "" {
+		return ""
+	}
+	if sortableVersions(p.Ecosystem) && compareVersions(best, p.Version) <= 0 {
+		return ""
+	}
+	return best
+}
 
 // LookupAdvisories queries OSV for an inventory and returns merged advisories
 // keyed by PkgRef. Used by `enki sbom --vulns`.

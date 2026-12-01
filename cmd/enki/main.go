@@ -16,6 +16,10 @@ func main() {
 	if errors.Is(err, errThreshold) {
 		os.Exit(1)
 	}
+	if errors.Is(err, errReviewIncomplete) {
+		fmt.Fprintln(os.Stderr, "enki:", err)
+		os.Exit(2)
+	}
 	fmt.Fprintln(os.Stderr, "enki:", err)
 	os.Exit(2)
 }

@@ -47,6 +47,7 @@ func newRootCmd() *cobra.Command {
 		newUndoCmd(),
 		newReportCmd(),
 		newSBOMCmd(),
+		newReviewCmd(),
 		newTriageCmd(),
 		newAccountCmd(),
 		newDoctorCmd(),

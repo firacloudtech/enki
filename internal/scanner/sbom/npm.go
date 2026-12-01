@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -22,13 +23,14 @@ var semverish = regexp.MustCompile(`^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.\-]+)?$`)
 const maxNodeModulesPackages = 5000
 
 type npmLockPkg struct {
-	Version     string `json:"version"`
-	Name        string `json:"name"`
-	Dev         bool   `json:"dev"`
-	Optional    bool   `json:"optional"`
-	DevOptional bool   `json:"devOptional"`
-	Link        bool   `json:"link"`
-	InBundle    bool   `json:"inBundle"`
+	Version      string            `json:"version"`
+	Name         string            `json:"name"`
+	Dev          bool              `json:"dev"`
+	Optional     bool              `json:"optional"`
+	DevOptional  bool              `json:"devOptional"`
+	Link         bool              `json:"link"`
+	InBundle     bool              `json:"inBundle"`
+	Dependencies map[string]string `json:"dependencies"`
 }
 
 type npmLockDep struct {
@@ -40,7 +42,11 @@ type npmLockDep struct {
 
 // parseNpmLock handles package-lock.json v1 (recursive dependencies) and
 // v2/v3 (packages map). Alias entries expose the real package in `name`.
-func parseNpmLock(data []byte) ([]Pkg, int, error) {
+//
+// lockDir is the repository-relative directory holding the lockfile, empty for
+// the repository root, so each occurrence is attributed to the workspace that
+// actually requires it rather than to the installing package.
+func parseNpmLock(data []byte, lockDir string) ([]Pkg, int, error) {
 	var lock struct {
 		LockfileVersion int                   `json:"lockfileVersion"`
 		Packages        map[string]npmLockPkg `json:"packages"`
@@ -52,7 +58,7 @@ func parseNpmLock(data []byte) ([]Pkg, int, error) {
 
 	var out []Pkg
 	skipped := 0
-	add := func(name, version string, dev, optional, direct bool) {
+	add := func(name, version string, occ Occurrence) {
 		v := strings.TrimPrefix(strings.TrimSpace(version), "v")
 		if name == "" || !semverish.MatchString(v) {
 			skipped++
@@ -60,34 +66,214 @@ func parseNpmLock(data []byte) ([]Pkg, int, error) {
 		}
 		out = append(out, Pkg{
 			Name: name, Version: v, Ecosystem: "npm",
-			Dev: dev, Optional: optional, Direct: direct,
+			Direct: occ.Direct, Dev: occ.Dev, Optional: occ.Optional,
+			Occurrences: []Occurrence{occ},
 		})
 	}
 
-	for key, entry := range lock.Packages {
-		if key == "" || entry.Link || entry.InBundle {
-			continue
+	if len(lock.Packages) > 0 {
+		graph := npmGraph(lock.Packages, lockDir)
+		keys := make([]string, 0, len(graph))
+		for key := range graph {
+			keys = append(keys, key)
 		}
-		name := entry.Name
-		if name == "" {
-			name = nameFromNodeModulesKey(key)
+		sort.Strings(keys)
+		for _, key := range keys {
+			entry := lock.Packages[key]
+			name := entry.Name
+			if name == "" {
+				name = nameFromNodeModulesKey(key)
+			}
+			add(name, entry.Version, graph[key])
 		}
-		direct := strings.Count(key, "node_modules/") == 1
-		add(name, entry.Version, entry.Dev || entry.DevOptional, entry.Optional || entry.DevOptional, direct)
 	}
 	if len(lock.Packages) == 0 {
-		var walk func(deps map[string]npmLockDep, top bool)
-		walk = func(deps map[string]npmLockDep, top bool) {
+		var walk func(deps map[string]npmLockDep, scope, parent string, top bool)
+		walk = func(deps map[string]npmLockDep, scope, parent string, top bool) {
 			for name, dep := range deps {
-				add(name, dep.Version, dep.Dev, dep.Optional, top)
+				add(name, dep.Version, Occurrence{
+					Scope: scope, Direct: top, Dev: dep.Dev, Runtime: !dep.Dev,
+					Optional: dep.Optional, RequiredBy: requirement(parent),
+				})
 				if len(dep.Dependencies) > 0 {
-					walk(dep.Dependencies, false)
+					walk(dep.Dependencies, scope, name, false)
 				}
 			}
 		}
-		walk(lock.Dependencies, true)
+		walk(lock.Dependencies, npmScope(lockDir), "", true)
 	}
 	return out, skipped, nil
+}
+
+func requirement(parent string) []string {
+	if parent == "" {
+		return nil
+	}
+	return []string{parent}
+}
+
+// npmScope canonicalizes a repository-relative directory, using the empty string
+// for the repository root.
+func npmScope(dir string) string {
+	dir = filepath.Clean(dir)
+	if dir == "." || dir == "/" {
+		return ""
+	}
+	return dir
+}
+
+// npmGraph derives per-package attribution from a v2/v3 packages map, whose keys
+// are all relative to the lockfile directory.
+//
+// Directness comes from what a scope declares, not from where npm happened to
+// install a directory: an entry under packages/<name> belongs to that workspace
+// rather than to the repository root, and a nested copy belongs to the package
+// that requires it. RequiredBy records those reverse edges so a transitive
+// dependency can be traced to a dependency the repository controls.
+func npmGraph(packages map[string]npmLockPkg, lockDir string) map[string]Occurrence {
+	base := npmScope(lockDir)
+	workspaces := make([]string, 0, 4)
+	for key := range packages {
+		if key == "" || strings.Contains(key, "node_modules/") {
+			continue
+		}
+		workspaces = append(workspaces, key)
+	}
+	// Longest match first, so a nested workspace owns its own installs.
+	sort.Slice(workspaces, func(i, j int) bool {
+		if len(workspaces[i]) != len(workspaces[j]) {
+			return len(workspaces[i]) > len(workspaces[j])
+		}
+		return workspaces[i] < workspaces[j]
+	})
+	owningScope := func(key string) string {
+		for _, w := range workspaces {
+			if key == w || strings.HasPrefix(key, w+"/node_modules/") {
+				return w
+			}
+		}
+		return ""
+	}
+	nameOf := func(key string) string {
+		if e, ok := packages[key]; ok && e.Name != "" {
+			return e.Name
+		}
+		return nameFromNodeModulesKey(key)
+	}
+
+	out := make(map[string]Occurrence, len(packages))
+	for key, entry := range packages {
+		if key == "" || entry.Link || entry.InBundle {
+			continue
+		}
+		own := owningScope(key)
+		rest := key
+		if own != "" {
+			rest = strings.TrimPrefix(key[len(own):], "/")
+		}
+		// Directness comes from what the scope declares. Only a copy sitting in the
+		// scope's own node_modules can be declared by it, and a scoped name
+		// contains a separator too, so the marker is counted rather than split.
+		marker := "node_modules/"
+		nested := strings.HasPrefix(rest, marker) && strings.Count(rest, marker) == 1
+		scopeEntry := packages[own]
+		direct := declares(scopeEntry.Dependencies, nameFromNodeModulesKey(key))
+		if scopeEntry.Dependencies == nil && !(own != "" && scopeEntry.Link) {
+			// Without a declaration table the install position is the only
+			// evidence available, so it is used rather than claiming nothing is
+			// direct. A linked workspace carries no table here, and its own
+			// package.json supplies the declaration instead.
+			direct = nested
+		}
+		out[key] = Occurrence{
+			Scope:    joinRel(base, own),
+			Direct:   direct,
+			Dev:      entry.Dev || entry.DevOptional,
+			Runtime:  !entry.Dev && !entry.DevOptional,
+			Optional: entry.Optional || entry.DevOptional,
+		}
+	}
+
+	for key := range out {
+		for dep := range packages[key].Dependencies {
+			target := resolveDep(packages, key, owningScope(key), dep)
+			occ, ok := out[target]
+			if target == "" || !ok {
+				continue
+			}
+			occ.RequiredBy = appendUnique(occ.RequiredBy, nameOf(key))
+			out[target] = occ
+		}
+	}
+	for key, occ := range out {
+		sort.Strings(occ.RequiredBy)
+		out[key] = occ
+	}
+	return out
+}
+
+// joinRel joins two repository-relative paths without a leading, trailing, or
+// doubled separator.
+func joinRel(base, rel string) string {
+	switch {
+	case rel == "":
+		return base
+	case base == "":
+		return rel
+	default:
+		return base + "/" + rel
+	}
+}
+
+// declares reports whether a scope's own dependency table names the package.
+func declares(deps map[string]string, name string) bool {
+	if name == "" {
+		return false
+	}
+	_, ok := deps[name]
+	return ok
+}
+
+// resolveDep finds the entry npm selects for dep of the package installed at key:
+// its own nested copy first, then each ancestor's, then the workspace root, then
+// the lockfile root.
+func resolveDep(packages map[string]npmLockPkg, key, scope, dep string) string {
+	if dep == "" {
+		return ""
+	}
+	tried := map[string]bool{}
+	try := func(dir string) (string, bool) {
+		if dir == "" || tried[dir] {
+			return "", false
+		}
+		tried[dir] = true
+		if _, ok := packages[dir+dep]; ok {
+			return dir + dep, true
+		}
+		return "", false
+	}
+	for p := key; p != ""; p = parentPackage(p) {
+		if found, ok := try(p + "/node_modules/"); ok {
+			return found
+		}
+	}
+	if scope != "" {
+		if found, ok := try(scope + "/node_modules/"); ok {
+			return found
+		}
+	}
+	if found, ok := try("node_modules/"); ok {
+		return found
+	}
+	return ""
+}
+
+// parentPackage returns the package that requires key, empty at the scope root.
+func parentPackage(key string) string {
+	if j := strings.LastIndex(key, "/node_modules/"); j >= 0 {
+		return key[:j]
+	}
+	return ""
 }
 
 func nameFromNodeModulesKey(key string) string {
@@ -171,7 +357,10 @@ func parseYarnV1(data []byte) ([]Pkg, int, error) {
 			skipped++
 			continue
 		}
-		out = append(out, Pkg{Name: name, Version: v, Ecosystem: "npm"})
+		out = append(out, Pkg{
+			Name: name, Version: v, Ecosystem: "npm",
+			Occurrences: []Occurrence{{DevUnknown: true}},
+		})
 	}
 	return out, skipped, nil
 }
@@ -255,7 +444,11 @@ func parseYarnBerry(data []byte) ([]Pkg, int, error) {
 			skipped++
 			continue
 		}
-		out = append(out, Pkg{Name: name, Version: ver, Ecosystem: "npm"})
+		// A Berry entry records no development versus runtime split.
+		out = append(out, Pkg{
+			Name: name, Version: ver, Ecosystem: "npm",
+			Occurrences: []Occurrence{{DevUnknown: true}},
+		})
 	}
 	return out, skipped, nil
 }

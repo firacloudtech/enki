@@ -78,7 +78,12 @@ func parseGoMod(data []byte) ([]Pkg, int) {
 			skipped++
 			continue
 		}
-		out = append(out, Pkg{Name: name, Version: ver, Ecosystem: "Go", Direct: !r.indirect})
+		out = append(out, Pkg{
+			Name: name, Version: ver, Ecosystem: "Go", Direct: !r.indirect,
+			// Go has no development-only dependency class, so the module graph
+			// cannot say whether an import is reachable from shipped code.
+			Occurrences: []Occurrence{{Direct: !r.indirect, DevUnknown: true}},
+		})
 	}
 	return out, skipped
 }

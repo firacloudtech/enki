@@ -11,7 +11,11 @@ var reqLine = regexp.MustCompile(`^\s*([A-Za-z0-9][A-Za-z0-9_.\-]*)(?:\[[^\]]*\]
 var pyprojectDep = regexp.MustCompile(`(?m)^\s*"([A-Za-z0-9][A-Za-z0-9_.\-]*)(?:\[[^\]]*\])?\s*==\s*([0-9][^"\s,]+)"`)
 var poetryDep = regexp.MustCompile(`(?m)^\s*([A-Za-z0-9][A-Za-z0-9_.\-]*)\s*=\s*"[\^~>=<]*\s*([0-9][^"]*)"`)
 
-func parseRequirements(data []byte) []Pkg {
+// parseRequirements uses the file name as the development marker, which the
+// format itself lacks: requirements-dev.txt declares development dependencies and
+// an unprefixed requirements.txt is treated as runtime.
+func parseRequirements(data []byte, filename string) []Pkg {
+	dev := strings.Contains(strings.ToLower(filename), "dev")
 	var out []Pkg
 	seen := map[string]bool{}
 	sc := bufio.NewScanner(strings.NewReader(string(data)))
@@ -35,7 +39,10 @@ func parseRequirements(data []byte) []Pkg {
 			continue
 		}
 		seen[key] = true
-		out = append(out, Pkg{Name: m[1], Version: m[2], Ecosystem: "PyPI", Direct: true})
+		out = append(out, Pkg{
+			Name: m[1], Version: m[2], Ecosystem: "PyPI", Direct: true, Dev: dev,
+			Occurrences: []Occurrence{{Direct: true, Dev: dev, Runtime: !dev}},
+		})
 	}
 	return out
 }
@@ -44,7 +51,12 @@ func parsePyproject(data []byte) []Pkg {
 	var out []Pkg
 	content := string(data)
 	for _, m := range pyprojectDep.FindAllStringSubmatch(content, -1) {
-		out = append(out, Pkg{Name: m[1], Version: m[2], Ecosystem: "PyPI", Direct: true})
+		// A pyproject scan cannot tell a runtime requirement from a development
+		// or test group, so that classification stays unknown.
+		out = append(out, Pkg{
+			Name: m[1], Version: m[2], Ecosystem: "PyPI", Direct: true,
+			Occurrences: []Occurrence{{Direct: true, DevUnknown: true}},
+		})
 	}
 	// Poetry dependency tables pin with plain versions (^, ~ and ranges are
 	// skipped because they are not exact).
@@ -62,7 +74,10 @@ func parsePyproject(data []byte) []Pkg {
 			if !isExactVersion(ver) {
 				continue
 			}
-			out = append(out, Pkg{Name: name, Version: ver, Ecosystem: "PyPI", Direct: true})
+			out = append(out, Pkg{
+				Name: name, Version: ver, Ecosystem: "PyPI", Direct: true,
+				Occurrences: []Occurrence{{Direct: true, DevUnknown: true}},
+			})
 		}
 	}
 	return out
@@ -101,7 +116,11 @@ func parseTOMLPackages(data []byte, registryOnly bool) ([]Pkg, int) {
 			strings.Contains(source, "git") || strings.Contains(source, "path") || strings.Contains(source, "url")):
 			skipped++
 		default:
-			out = append(out, Pkg{Name: name, Version: version, Ecosystem: "PyPI"})
+			// A lock block records resolution, not which group required the package.
+			out = append(out, Pkg{
+				Name: name, Version: version, Ecosystem: "PyPI",
+				Occurrences: []Occurrence{{DevUnknown: true}},
+			})
 		}
 		name, version, source = "", "", ""
 	}

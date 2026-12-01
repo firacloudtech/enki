@@ -14,7 +14,7 @@ import (
 
 func TestParseRequirements(t *testing.T) {
 	data := []byte("torch==2.0.1\nlangchain>=1.0  # unpinned\n-r other.txt\nrequests==2.31.0\ntorch==2.0.1\n")
-	got := parseRequirements(data)
+	got := parseRequirements(data, "requirements.txt")
 	if len(got) != 2 {
 		t.Fatalf("parsed %d packages, want 2: %+v", len(got), got)
 	}
@@ -31,7 +31,7 @@ func TestParsePackageLock(t *testing.T) {
 	    "node_modules/a/node_modules/@anthropic-ai/sdk": {"version": "0.20.0"}
 	  }
 	}`)
-	got, _, err := parseNpmLock(data)
+	got, _, err := parseNpmLock(data, "")
 	if err != nil {
 		t.Fatal(err)
 	}

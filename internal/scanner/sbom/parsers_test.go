@@ -28,7 +28,7 @@ func TestNpmLockV3(t *testing.T) {
 	    "node_modules/git-dep": {"version": "git+https://example.com/x.git"}
 	  }
 	}`)
-	ps, skipped, err := parseNpmLock(data)
+	ps, skipped, err := parseNpmLock(data, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestNpmLockV1(t *testing.T) {
 	    "c": {"version": "3.0.0", "dev": true}
 	  }
 	}`)
-	ps, _, err := parseNpmLock(data)
+	ps, _, err := parseNpmLock(data, "")
 	if err != nil {
 		t.Fatal(err)
 	}

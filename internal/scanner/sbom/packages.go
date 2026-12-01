@@ -15,14 +15,50 @@ import (
 )
 
 // Pkg is a dependency resolved to an exact version.
+//
+// The scalar fields describe the authoritative attribution so existing JSON,
+// SARIF, CycloneDX and remediation consumers keep working. Occurrences carry the
+// per-manifest truth, because one version can be declared directly by one
+// workspace, pulled in transitively by another, and be a dev dependency
+// somewhere else.
 type Pkg struct {
-	Name      string `json:"name"`
-	Version   string `json:"version"`
-	Ecosystem string `json:"ecosystem"`
-	Source    string `json:"source"`
-	Direct    bool   `json:"direct,omitempty"`
-	Dev       bool   `json:"dev,omitempty"`
-	Optional  bool   `json:"optional,omitempty"`
+	Name        string       `json:"name"`
+	Version     string       `json:"version"`
+	Ecosystem   string       `json:"ecosystem"`
+	Source      string       `json:"source"`
+	Direct      bool         `json:"direct,omitempty"`
+	Dev         bool         `json:"dev,omitempty"`
+	Optional    bool         `json:"optional,omitempty"`
+	Occurrences []Occurrence `json:"occurrences,omitempty"`
+}
+
+// Occurrence is one manifest's attribution of a package version.
+type Occurrence struct {
+	// Manifest is the repository-relative path of the file that attributes the
+	// package, which is stable across snapshots of the same repository.
+	Manifest string `json:"manifest"`
+	// Scope is the repository-relative directory of the workspace that owns the
+	// attribution, empty for the repository root. An entry installed under
+	// packages/foo belongs to that workspace, not to the root package.
+	Scope string `json:"scope,omitempty"`
+	// Direct means the scope declares this package itself rather than receiving
+	// it through another dependency.
+	Direct bool `json:"direct,omitempty"`
+	Dev    bool `json:"dev,omitempty"`
+	// Runtime means the scope can load this package outside development.
+	Runtime  bool `json:"runtime,omitempty"`
+	Optional bool `json:"optional,omitempty"`
+	// DevUnknown marks a source that records no development versus runtime
+	// split, so neither classification may be claimed for it.
+	DevUnknown bool `json:"devUnknown,omitempty"`
+	// RequiredBy lists the packages in the same scope that declare this one,
+	// which is how a transitive dependency is traced to a dependency the
+	// repository controls.
+	RequiredBy []string `json:"requiredBy,omitempty"`
+
+	// lock marks a resolved inventory entry, which outranks a declaration when
+	// the authoritative attribution is chosen.
+	lock bool
 }
 
 // Options controls package discovery.
@@ -82,6 +118,9 @@ type discoveredGroup struct {
 	pkgs []Pkg
 	path string
 	kind sourceKind
+	// rel is the repository-relative form of path, recorded on occurrences so
+	// two snapshots of the same repository attribute a dependency identically.
+	rel string
 }
 
 var (
@@ -177,7 +216,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 					if !ok {
 						return nil
 					}
-					ps, skipped, perr := parseNpmLock(data)
+					ps, skipped, perr := parseNpmLock(data, filepath.Dir(rel))
 					if perr != nil {
 						gaps = append(gaps, scanner.CoverageGap{Module: moduleName, Kind: scanner.GapError, Reason: "cannot parse " + path + ": " + perr.Error()})
 						return nil
@@ -185,7 +224,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 					if skipped > 0 {
 						gaps = append(gaps, scanner.CoverageGap{Module: moduleName, Kind: scanner.GapTruncated, Reason: fmt.Sprintf("%d non-registry npm dependencies skipped in %s", skipped, path)})
 					}
-					groups = append(groups, discoveredGroup{pkgs: ps, path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: ps, path: path, kind: kindLock})
 					noteDir(lockDirs, "npm", dir)
 				case base == "yarn.lock":
 					data, ok := readFile(path, d)
@@ -200,7 +239,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 					if skipped > 0 {
 						gaps = append(gaps, scanner.CoverageGap{Module: moduleName, Kind: scanner.GapTruncated, Reason: fmt.Sprintf("%d yarn entries without registry versions skipped in %s", skipped, path)})
 					}
-					groups = append(groups, discoveredGroup{pkgs: ps, path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: ps, path: path, kind: kindLock})
 					noteDir(lockDirs, "npm", dir)
 				case base == "pnpm-lock.yaml":
 					data, ok := readFile(path, d)
@@ -215,7 +254,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 					if skipped > 0 {
 						gaps = append(gaps, scanner.CoverageGap{Module: moduleName, Kind: scanner.GapTruncated, Reason: fmt.Sprintf("%d pnpm entries without registry versions skipped in %s", skipped, path)})
 					}
-					groups = append(groups, discoveredGroup{pkgs: ps, path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: ps, path: path, kind: kindLock})
 					noteDir(lockDirs, "npm", dir)
 				case base == "bun.lock":
 					data, ok := readFile(path, d)
@@ -230,7 +269,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 					if skipped > 0 {
 						gaps = append(gaps, scanner.CoverageGap{Module: moduleName, Kind: scanner.GapTruncated, Reason: fmt.Sprintf("%d bun entries without a registry version skipped in %s", skipped, path)})
 					}
-					groups = append(groups, discoveredGroup{pkgs: ps, path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: ps, path: path, kind: kindLock})
 					noteDir(lockDirs, "npm", dir)
 				case base == "bun.lockb":
 					// The legacy binary lockfile cannot be read without bun;
@@ -246,13 +285,13 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 						return nil
 					}
 					noteDir(manifestDirs, "npm", dir)
-					groups = append(groups, discoveredGroup{pkgs: parsePackageJSON(data), path: path, kind: kindManifest})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: parsePackageJSON(data), path: path, kind: kindManifest})
 				case strings.HasPrefix(base, "requirements") && strings.HasSuffix(base, ".txt"):
 					data, ok := readFile(path, d)
 					if !ok {
 						return nil
 					}
-					groups = append(groups, discoveredGroup{pkgs: parseRequirements(data), path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: parseRequirements(data, base), path: path, kind: kindLock})
 					noteDir(lockDirs, "PyPI", dir)
 				case base == "pyproject.toml":
 					data, ok := readFile(path, d)
@@ -260,7 +299,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 						return nil
 					}
 					noteDir(manifestDirs, "PyPI", dir)
-					groups = append(groups, discoveredGroup{pkgs: parsePyproject(data), path: path, kind: kindManifest})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: parsePyproject(data), path: path, kind: kindManifest})
 				case base == "poetry.lock" || base == "pdm.lock":
 					data, ok := readFile(path, d)
 					if !ok {
@@ -270,7 +309,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 					if skipped > 0 {
 						gaps = append(gaps, scanner.CoverageGap{Module: moduleName, Kind: scanner.GapTruncated, Reason: fmt.Sprintf("%d non-registry entries skipped in %s", skipped, path)})
 					}
-					groups = append(groups, discoveredGroup{pkgs: ps, path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: ps, path: path, kind: kindLock})
 					noteDir(lockDirs, "PyPI", dir)
 				case base == "uv.lock":
 					data, ok := readFile(path, d)
@@ -281,7 +320,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 					if skipped > 0 {
 						gaps = append(gaps, scanner.CoverageGap{Module: moduleName, Kind: scanner.GapTruncated, Reason: fmt.Sprintf("%d editable/git/path packages skipped in %s", skipped, path)})
 					}
-					groups = append(groups, discoveredGroup{pkgs: ps, path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: ps, path: path, kind: kindLock})
 					noteDir(lockDirs, "PyPI", dir)
 				case base == "Pipfile.lock":
 					data, ok := readFile(path, d)
@@ -293,7 +332,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 						gaps = append(gaps, scanner.CoverageGap{Module: moduleName, Kind: scanner.GapError, Reason: "cannot parse " + path + ": " + perr.Error()})
 						return nil
 					}
-					groups = append(groups, discoveredGroup{pkgs: ps, path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: ps, path: path, kind: kindLock})
 					noteDir(lockDirs, "PyPI", dir)
 				case base == "go.mod":
 					data, ok := readFile(path, d)
@@ -304,7 +343,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 					if skipped > 0 {
 						gaps = append(gaps, scanner.CoverageGap{Module: moduleName, Kind: scanner.GapTruncated, Reason: fmt.Sprintf("%d local/unversioned Go replacements skipped in %s", skipped, path)})
 					}
-					groups = append(groups, discoveredGroup{pkgs: ps, path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: ps, path: path, kind: kindLock})
 				case base == "go.sum":
 					// go.sum cannot identify the selected version; only note the
 					// blind spot when go.mod is absent.
@@ -316,7 +355,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 					if !ok {
 						return nil
 					}
-					groups = append(groups, discoveredGroup{pkgs: parseCargoLock(data), path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: parseCargoLock(data), path: path, kind: kindLock})
 				case base == "packages.lock.json":
 					data, ok := readFile(path, d)
 					if !ok {
@@ -327,7 +366,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 						gaps = append(gaps, scanner.CoverageGap{Module: moduleName, Kind: scanner.GapError, Reason: "cannot parse " + path + ": " + perr.Error()})
 						return nil
 					}
-					groups = append(groups, discoveredGroup{pkgs: ps, path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: ps, path: path, kind: kindLock})
 				case base == "project.assets.json" && filepath.Base(dir) == "obj":
 					data, ok := readFile(path, d)
 					if !ok {
@@ -338,7 +377,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 						gaps = append(gaps, scanner.CoverageGap{Module: moduleName, Kind: scanner.GapError, Reason: "cannot parse " + path + ": " + perr.Error()})
 						return nil
 					}
-					groups = append(groups, discoveredGroup{pkgs: ps, path: path, kind: kindLock})
+					groups = append(groups, discoveredGroup{rel: rel, pkgs: ps, path: path, kind: kindLock})
 				}
 				return nil
 			})
@@ -364,7 +403,7 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 		if g.kind != kindLock {
 			continue
 		}
-		set.addAll(g.pkgs, g.path)
+		set.addAll(g.pkgs, g.path, g.rel, true)
 		for _, p := range g.pkgs {
 			authoritative[nameKey(p.Ecosystem, p.Name)] = true
 		}
@@ -374,12 +413,22 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 			continue
 		}
 		dir := filepath.Dir(g.path)
+		scope := filepath.Dir(g.rel)
+		if scope == "." {
+			scope = ""
+		}
 		for _, p := range g.pkgs {
 			if authoritative[nameKey(p.Ecosystem, p.Name)] && lockInScope(lockDirs[p.Ecosystem], dir) {
-				set.markDirect(p.Ecosystem, p.Name)
+				// A lock in scope resolves the version, so the declaration is kept
+				// as attribution rather than a second inventory row at a version
+				// nothing installs.
+				set.markDeclared(p.Ecosystem, p.Name, Occurrence{
+					Manifest: g.rel, Scope: scope, Direct: true,
+					Dev: p.Dev, Runtime: !p.Dev,
+				}, false)
 				continue
 			}
-			set.addAll([]Pkg{p}, g.path)
+			set.addAll([]Pkg{p}, g.path, g.rel, false)
 		}
 	}
 
@@ -412,17 +461,17 @@ func Discover(ctx context.Context, opts Options, defaultRoot string) ([]Pkg, []s
 	if opts.ScanNodeModules && !opts.NoProject {
 		for _, root := range roots {
 			ps := parseNodeModules(filepath.Clean(root))
-			set.addAll(ps, "node_modules")
+			set.addAll(ps, "node_modules", "node_modules", false)
 		}
 	}
 	if opts.IncludeGlobal {
 		ps, globalGaps := globalNpm(ctx)
-		set.addAll(ps, "npm-global")
+		set.addAll(ps, "npm-global", "npm-global", false)
 		gaps = append(gaps, globalGaps...)
 	}
 	if opts.OSPackages {
 		ps, osGaps := inventoryOSPackages(ctx)
-		set.addAll(ps, "os")
+		set.addAll(ps, "os", "os", true)
 		gaps = append(gaps, osGaps...)
 	}
 
@@ -476,16 +525,23 @@ func packageKey(ecosystem, name, version string) string {
 	return nameKey(ecosystem, name) + "|" + version
 }
 
-// markDirect attributes an already-resolved package as a direct dependency,
-// which is what a manifest declaration means even when the lockfile supplies the
-// authoritative version.
-func (s *packageSet) markDirect(ecosystem, name string) {
+// markDeclared attributes an already-resolved package with the manifest that
+// declares it, which is what a declaration means even when a lockfile supplies
+// the authoritative version. The declaration stays a distinct occurrence so the
+// resolving scope is not lost.
+func (s *packageSet) markDeclared(ecosystem, name string, o Occurrence, lock bool) {
 	for _, p := range s.byName[nameKey(ecosystem, name)] {
-		p.Direct = true
+		p.appendOccurrence(o, lock)
 	}
 }
 
-func (s *packageSet) addAll(ps []Pkg, source string) {
+// addAll records each package with one occurrence per manifest and scope. source
+// is the path consumers of the existing output contract read, and rel is the
+// repository-relative form recorded on the occurrence.
+func (s *packageSet) addAll(ps []Pkg, source, rel string, lock bool) {
+	if rel == "" {
+		rel = source
+	}
 	for _, p := range ps {
 		if p.Name == "" || p.Version == "" {
 			continue
@@ -493,17 +549,155 @@ func (s *packageSet) addAll(ps []Pkg, source string) {
 		if p.Source == "" {
 			p.Source = source
 		}
+		occs := p.Occurrences
+		if len(occs) == 0 {
+			occs = []Occurrence{{Manifest: rel, Scope: p.ScopeHint(), Direct: p.Direct,
+				Dev: p.Dev, Runtime: !p.Dev, Optional: p.Optional}}
+		}
 		key := packageKey(p.Ecosystem, p.Name, p.Version)
-		if existing, ok := s.byKey[key]; ok {
-			existing.Dev = existing.Dev && p.Dev
-			existing.Optional = existing.Optional || p.Optional
-			existing.Direct = existing.Direct || p.Direct
+		normalized := make([]Occurrence, len(occs))
+		copy(normalized, occs)
+		for i := range normalized {
+			if normalized[i].Manifest == "" {
+				normalized[i].Manifest = rel
+			}
+		}
+		existing, ok := s.byKey[key]
+		if !ok {
+			cp := p
+			cp.Occurrences = nil
+			for _, o := range normalized {
+				cp.appendOccurrence(o, lock)
+			}
+			cp.applyAggregate()
+			s.byKey[key] = &cp
+			s.byName[nameKey(p.Ecosystem, p.Name)] = append(s.byName[nameKey(p.Ecosystem, p.Name)], &cp)
 			continue
 		}
-		cp := p
-		s.byKey[key] = &cp
-		s.byName[nameKey(p.Ecosystem, p.Name)] = append(s.byName[nameKey(p.Ecosystem, p.Name)], &cp)
+		for _, o := range normalized {
+			existing.appendOccurrence(o, lock)
+		}
+		existing.applyAggregate()
 	}
+}
+
+// appendOccurrence merges an attribution into the package, keeping one entry per
+// manifest and scope so a repeated scan of the same tree does not grow it.
+func (p *Pkg) appendOccurrence(o Occurrence, lock bool) {
+	o.lock = lock
+	for i, existing := range p.Occurrences {
+		if existing.Manifest != o.Manifest || existing.Scope != o.Scope {
+			continue
+		}
+		merged := existing
+		merged.Direct = merged.Direct || o.Direct
+		merged.Dev = merged.Dev || o.Dev
+		merged.Runtime = merged.Runtime || o.Runtime
+		merged.Optional = merged.Optional || o.Optional
+		merged.DevUnknown = merged.DevUnknown && o.DevUnknown
+		merged.lock = merged.lock || o.lock
+		merged.RequiredBy = appendUniqueStrings(merged.RequiredBy, o.RequiredBy)
+		p.Occurrences[i] = merged
+		return
+	}
+	occs := make([]Occurrence, len(p.Occurrences), len(p.Occurrences)+1)
+	copy(occs, p.Occurrences)
+	p.Occurrences = append(occs, o)
+}
+
+// applyAggregate refreshes the scalar fields consumers already read.
+//
+// The merge is deliberately fail-open: a package is direct if any scope declares
+// it, optional if any scope marks it optional, and development-only only if
+// every occurrence says so. The precise per-scope classification stays in
+// Occurrences. An aggregate that could drop a possibly runtime-reachable
+// dependency would turn attribution ambiguity into a missing vulnerability.
+func (p *Pkg) applyAggregate() {
+	if len(p.Occurrences) == 0 {
+		return
+	}
+	direct, optional, dev := false, false, true
+	for _, o := range p.Occurrences {
+		direct = direct || o.Direct
+		optional = optional || o.Optional
+		dev = dev && o.Dev
+	}
+	p.Direct, p.Optional, p.Dev = direct, optional, dev
+}
+
+// appendUniqueStrings adds the values of extra that list does not already hold,
+// keeping the receiver's order so attribution stays reproducible.
+func appendUniqueStrings(list []string, extra []string) []string {
+	for _, v := range extra {
+		if v == "" {
+			continue
+		}
+		known := false
+		for _, existing := range list {
+			if existing == v {
+				known = true
+				break
+			}
+		}
+		if !known {
+			list = append(list, v)
+		}
+	}
+	return list
+}
+
+// PrimaryOccurrence returns the authoritative attribution: a resolved inventory
+// entry preferred over a declaration, tie-broken by repository-relative path so
+// the choice does not depend on directory walk order.
+func (p Pkg) PrimaryOccurrence() (Occurrence, bool) {
+	if len(p.Occurrences) == 0 {
+		return Occurrence{}, false
+	}
+	best := -1
+	for i, o := range p.Occurrences {
+		if best < 0 {
+			best = i
+			continue
+		}
+		candidate := p.Occurrences[best]
+		if o.lock != candidate.lock {
+			if o.lock {
+				best = i
+			}
+			continue
+		}
+		if o.Manifest != candidate.Manifest {
+			if o.Manifest < candidate.Manifest {
+				best = i
+			}
+			continue
+		}
+		if o.Scope < candidate.Scope {
+			best = i
+		}
+	}
+	return p.Occurrences[best], true
+}
+
+// ScopeHint lets a parser that already knows the resolving scope keep it when the
+// inventory is merged into a manifest occurrence.
+func (p Pkg) ScopeHint() string {
+	if len(p.Occurrences) == 0 {
+		return ""
+	}
+	return p.Occurrences[0].Scope
+}
+
+// RuntimeExposure reports whether any attribution can load the package outside
+// development. A format that records no development split leaves this false, so a
+// caller must read it as unknown rather than as development-only.
+func (p Pkg) RuntimeExposure() bool {
+	for _, o := range p.Occurrences {
+		if o.Runtime && !o.DevUnknown {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *packageSet) dropDev() {
@@ -517,7 +711,14 @@ func (s *packageSet) dropDev() {
 func (s *packageSet) list() []Pkg {
 	out := make([]Pkg, 0, len(s.byKey))
 	for _, p := range s.byKey {
-		out = append(out, *p)
+		cp := *p
+		sort.SliceStable(cp.Occurrences, func(i, j int) bool {
+			if cp.Occurrences[i].Manifest != cp.Occurrences[j].Manifest {
+				return cp.Occurrences[i].Manifest < cp.Occurrences[j].Manifest
+			}
+			return cp.Occurrences[i].Scope < cp.Occurrences[j].Scope
+		})
+		out = append(out, cp)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Ecosystem != out[j].Ecosystem {

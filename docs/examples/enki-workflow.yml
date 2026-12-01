@@ -1,26 +1,91 @@
 # Copy to .github/workflows/enki.yml and replace <owner>.
+#
+# Two gates with different questions:
+#   ai-config        "does this repository expose AI configuration it should not?"
+#   dependency-review "what dependency exposure does this change add?"
+#
+# Pin the action to a release tag. Review mode refuses to build the scanner from
+# source, because a source build would compile the pull request it is judging.
 name: enki
 
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      base-ref:
+        description: Full commit SHA to compare against
+        required: true
+        type: string
+      head-ref:
+        description: Full commit SHA under review
+        required: true
+        type: string
+      fail-on:
+        description: Gate severity for introduced findings
+        required: false
+        type: choice
+        default: high
+        options: [critical, high, medium, low, info, none]
 
+# Read-only: no job here needs to write, and none needs an action token at all.
 permissions:
   contents: read
+
+# One run per PR or branch, replacing the superseded one instead of queueing it.
+concurrency:
+  group: enki-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ai-config:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Offline-fast gate: repository MCP configs, agent permissions, secrets.
       - uses: <owner>/enki@v0.5.4
         with:
-          args: "--scope project --fail-on high --deps ai --modules mcp,secrets,agent-permissions"
+          args: |
+            --scope project
+            --fail-on high
+            --deps ai
+            --modules
+            mcp,secrets,agent-permissions
 
       # Optional: upload SARIF to code scanning (public repos / GHAS).
       # - uses: github/codeql-action/upload-sarif@v4
       #   if: always()
       #   with:
       #     sarif_file: enki.sarif
+
+  dependency-review:
+    runs-on: ubuntu-latest
+    steps:
+      # Fork pull requests run without account authorization, so they cannot
+      # consume the review operation. Reporting that as unavailable is not a
+      # pass: skip here would let a required check report success on a commit
+      # nobody reviewed.
+      - name: Require an authorized context
+        env:
+          EVENT: ${{ github.event_name }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [ "$EVENT" = pull_request ] && [ "$IS_FORK" = true ]; then
+            echo "::error::enki dependency review is unavailable for fork pull requests: this run holds no account authorization for the comparison and must not build the scanner from contributed code. A maintainer can reproduce it with: enki review --base-dir BASE --head-dir HEAD --fail-on high (see docs/ci-quickstart.md)."
+            exit 2
+          fi
+
+      - uses: <owner>/enki@v0.5.4
+        with:
+          mode: review
+          base-ref: ${{ github.event.pull_request.base.sha || inputs.base-ref }}
+          head-ref: ${{ github.event.pull_request.head.sha || inputs.head-ref }}
+          fail-on: ${{ inputs.fail-on || 'high' }}
+          deps: all
+          include-dev: true
+
+      # The job summary carries the compared SHAs, coverage status, and the
+      # introduced / existing / resolved split; the artifact carries the
+      # versioned enki-review.json for tooling.

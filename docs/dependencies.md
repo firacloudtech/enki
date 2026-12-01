@@ -39,6 +39,49 @@ not turn into a noisy CVE sweep.
 defaults to `--deps all --os-packages`; `--vulns` adds OSV advisories (network
 required).
 
+## Reviewing a change
+
+`enki scan` answers what a machine contains. `enki review` answers what a change
+adds, which is the question a pull request gate has to ask:
+
+```sh
+git worktree add /tmp/base <base-sha>
+enki review --base-dir /tmp/base --head-dir . --deps all --fail-on high
+```
+
+Both directories are read-only inputs. The review discovers manifests in each
+snapshot, queries OSV once for the deduplicated union of packages, and applies
+that same advisory view to both sides, so an advisory published between the two
+scans cannot appear as an introduction. Classification keys on
+(manifest, package name, advisory) rather than version, so a vulnerable-to-
+vulnerable upgrade stays `existing` and only genuinely new exposure is
+`introduced`. Each attribution keeps its manifest path, workspace scope, and
+direct/dev/runtime classification, so a finding says which lockfile pulled it in.
+
+| Flag | Default | Purpose |
+|---|---|---|
+| `--base-dir`, `--head-dir` | required | the two snapshot roots |
+| `--deps ai\|all` | `all` | AI catalog only, or every resolved package |
+| `--depth` | 3 | manifest walk depth per snapshot |
+| `--include-dev` | true | include dev dependencies |
+| `--fail-on` | `none` | exit 1 when the change introduces a finding at or above this severity |
+| `--json` | false | versioned `enki-review/1` document on stdout |
+| `--report FILE` | – | also write the human summary to a file (use with `--json`) |
+
+Exit codes: `0` the review passed, `1` introduced findings at or above
+`--fail-on`, `2` incomplete coverage or unusable input. An unreadable or
+malformed lockfile, a permission denial, a truncated walk, or an unanswered OSV
+query makes the verdict `incomplete`, never `clear`: a comparison that could not
+be made is not evidence of safety. Repositories with no supported manifest report
+`not-applicable`, which is distinct from a clean dependency tree.
+
+Machine-wide state is excluded on both sides (global npm packages, the OS package
+inventory, installed `node_modules`), so the review describes repository content
+and never runs `npm ls -g`, installs a dependency, or executes contributed code.
+Renaming a manifest resolves its attributions as `moved` rather than
+introduced-plus-resolved; a rename that also changes the dependency set will
+report both.
+
 ## When to use another scanner
 
 enki is not a full software-composition analysis replacement. It focuses on

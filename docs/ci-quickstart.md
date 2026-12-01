@@ -68,7 +68,57 @@ repos; private repos need GitHub Code Security):
 
 The artifact upload works regardless.
 
-## 3. Nightly full scan
+## 3. Review mode: gate what the change introduces
+
+A full-repository CVE gate tells a reviewer what the repo already owes, which is
+why most teams keep it on a schedule. To block on the change itself, run the
+action in review mode with both commit SHAs:
+
+```yaml
+dependency-review:
+  permissions:
+    contents: read
+  steps:
+    - uses: <owner>/enki@v0.5.4
+      with:
+        mode: review
+        base-ref: ${{ github.event.pull_request.base.sha }}
+        head-ref: ${{ github.event.pull_request.head.sha }}
+        fail-on: high
+        deps: all
+```
+
+The action checks out both revisions into `$RUNNER_TEMP` with
+`persist-credentials: false`, compares them with one advisory view, writes the
+summary to the job summary (fenced, with the compared SHAs), and uploads
+`enki-review.json` plus `enki-review.txt`. Snapshot inputs must be full commit
+SHAs so a force-push cannot change what a completed run claimed to have checked.
+
+Guarantees that make the result usable as a required check:
+
+- Review mode will not build the scanner from source. It installs the pinned
+  signed release, because a source build would compile the pull request under
+  review. Use `uses: <owner>/enki@v0.5.4`, not `uses: ./`, or set `version:`.
+- Nothing is installed and no repository code runs: the review parses manifests
+  and lockfiles only. Machine-wide inventory (global npm, OS packages,
+  `node_modules`) is excluded from both sides.
+- `incomplete` coverage exits 2 and fails the step. An unreadable lockfile, a
+  truncated walk, or an unanswered advisory query is reported as an unknown
+  outcome, not a pass.
+- Existing debt is listed separately from introduced findings, so a busy
+  dependency bump does not hide the new CVE in with the old ones.
+
+Fork pull requests get an explicit unavailable result instead of a skip: they run
+without account authorization, and a skipped required check reports success on a
+commit nobody reviewed. Maintain a fork contribution by fetching its head
+locally and running `enki review --base-dir BASE --head-dir HEAD --fail-on high`,
+or by dispatching this workflow with both SHAs from a trusted branch.
+
+See [docs/examples/enki-workflow.yml](examples/enki-workflow.yml) for the full
+two-job example and [docs/dependencies.md](dependencies.md#reviewing-a-change)
+for the CLI flags.
+
+## 4. Nightly full scan
 
 Dependency and Linux package checks call `api.osv.dev`, KEV, and EPSS. Run them
 on a schedule, not on every PR:
@@ -93,7 +143,7 @@ on:
 The cache keeps OSV advisory details fresh within the 24 h TTL while cutting
 API traffic.
 
-## 4. Start conservative, then tighten
+## 5. Start conservative, then tighten
 
 Suggested progression:
 
@@ -105,7 +155,7 @@ Suggested progression:
 
 Exit codes: `0` clean/below threshold, `1` threshold met, `2` error.
 
-## 5. Private repositories
+## 6. Private repositories
 
 - The action repo must be readable by the runner (public, or same org with
   Actions access enabled).
@@ -115,7 +165,7 @@ Exit codes: `0` clean/below threshold, `1` threshold met, `2` error.
   - run: enki scan --sarif --report enki-report.txt --fail-on high > enki.sarif
   ```
 
-## 6. Optional: AI triage in CI (BYOK)
+## 7. Optional: AI triage in CI (BYOK)
 
 Triage is not needed for the gate. If you want it, run `enki triage
 report.json` with `ENKI_AI_PROVIDER`, `ENKI_AI_BASE_URL`, and `ENKI_AI_KEY`

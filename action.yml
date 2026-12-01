@@ -1,28 +1,69 @@
 name: enki AI Configuration Scan
-description: Run the enki AI configuration and exposure scanner and upload SARIF plus the ASCII report.
+description: Run the enki AI configuration and exposure scanner, or review the dependency exposure a change introduces, and upload the reports.
 author: Enki
 branding:
   icon: shield
   color: purple
 
 inputs:
+  mode:
+    description: "scan audits the checked-out workspace; review compares two repository snapshots and reports what the change introduced."
+    required: false
+    default: scan
   version:
     description: Release tag to install, for example v0.5.4 (defaults to the action ref when it is a tag).
     required: false
     default: ""
-  args:
-    description: Extra arguments for `enki scan` (for example "--scope host --probe-remote").
-    required: false
-    default: "--scope project --deps ai --fail-on high"
   artifact-name:
     description: Name of the uploaded artifact.
     required: false
     default: enki-report
+  args:
+    description: >-
+      Scan mode only: arguments for `enki scan`. Prefer one argument per line, which is
+      passed through verbatim; a single line is split on whitespace and cannot carry a
+      value containing spaces. Review mode has typed inputs instead.
+    required: false
+    default: "--scope project --deps ai --fail-on high"
+
+  # Review mode. Snapshot inputs must be commit SHAs: a branch or tag ref can move
+  # between the two checkouts and silently change what is being compared.
+  base-ref:
+    description: "Review mode: commit SHA the change is compared against (for example github.event.pull_request.base.sha)."
+    required: false
+    default: ""
+  head-ref:
+    description: "Review mode: commit SHA under review (for example github.event.pull_request.head.sha)."
+    required: false
+    default: ""
+  repository:
+    description: "Review mode: owner/name whose commits the snapshots check out. Defaults to the repository running the workflow."
+    required: false
+    default: ""
+  fail-on:
+    description: "Review mode: exit 1 when the change introduces a finding at or above this severity (critical|high|medium|low|info|none)."
+    required: false
+    default: high
+  deps:
+    description: "Review mode: dependency scope, all or ai."
+    required: false
+    default: all
+  depth:
+    description: "Review mode: directory walk depth per snapshot."
+    required: false
+    default: "3"
+  include-dev:
+    description: "Review mode: include dev dependencies."
+    required: false
+    default: "true"
 
 outputs:
   exit-code:
-    description: "0 clean, 1 findings at/above threshold, 2 error"
-    value: ${{ steps.scan.outputs.exit-code }}
+    description: "0 clean, 1 findings at/above threshold, 2 incomplete coverage or unusable input"
+    value: ${{ steps.scan.outputs.exit-code || steps.review.outputs.exit-code }}
+  verdict:
+    description: "Review mode result: clear | introduced | incomplete | not-applicable | unknown"
+    value: ${{ steps.review.outputs.verdict }}
   artifact-name:
     description: Uploaded artifact name
     value: ${{ inputs.artifact-name }}
@@ -30,7 +71,98 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Check inputs
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        BASE_REF: ${{ inputs.base-ref }}
+        HEAD_REF: ${{ inputs.head-ref }}
+        DEPS: ${{ inputs.deps }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        INCLUDE_DEV: ${{ inputs.include-dev }}
+        DEPTH: ${{ inputs.depth }}
+      run: |
+        set -euo pipefail
+        case "$MODE" in
+          scan)
+            exit 0
+            ;;
+          review)
+            for side in "$BASE_REF" "$HEAD_REF"; do
+              case "$side" in
+                "")
+                  echo "::error::mode=review needs both base-ref and head-ref; a missing snapshot must not be scanned as an empty tree"
+                  exit 2
+                  ;;
+                *[!0-9a-fA-F]*)
+                  echo "::error::mode=review needs commit SHAs, not refs: a branch or tag can move between the two checkouts"
+                  exit 2
+                  ;;
+              esac
+              if [ "${#side}" -ne 40 ]; then
+                echo "::error::mode=review needs a full 40-character commit SHA; an abbreviated one can become ambiguous in the base repository"
+                exit 2
+              fi
+            done
+            case "$DEPS" in
+              all|ai) ;;
+              *)
+                echo "::error::deps must be all or ai"
+                exit 2
+                ;;
+            esac
+            case "$FAIL_ON" in
+              critical|high|medium|low|info|none) ;;
+              *)
+                echo "::error::fail-on must be critical, high, medium, low, info, or none"
+                exit 2
+                ;;
+            esac
+            case "$DEPTH" in
+              ""|*[!0-9]*)
+                echo "::error::depth must be a non-negative number"
+                exit 2
+                ;;
+            esac
+            case "$INCLUDE_DEV" in
+              true|false) ;;
+              *)
+                echo "::error::include-dev must be true or false"
+                exit 2
+                ;;
+            esac
+            exit 0
+            ;;
+          *)
+            echo "::error::Unsupported mode (use scan or review)"
+            exit 2
+            ;;
+        esac
+
+    - name: Check out base snapshot
+      if: inputs.mode == 'review'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        repository: ${{ inputs.repository || github.repository }}
+        ref: ${{ inputs.base-ref }}
+        path: ${{ runner.temp }}/enki-base
+        fetch-depth: 1
+        clean: true
+        persist-credentials: false
+
+    - name: Check out head snapshot
+      if: inputs.mode == 'review'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        repository: ${{ inputs.repository || github.repository }}
+        ref: ${{ inputs.head-ref }}
+        path: ${{ runner.temp }}/enki-head
+        fetch-depth: 1
+        clean: true
+        persist-credentials: false
+
     - name: Set up Go
+      if: inputs.mode != 'review'
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
       with:
         go-version: "1.27.0"
@@ -43,12 +175,20 @@ runs:
       shell: bash
       env:
         ENKI_VERSION: ${{ inputs.version }}
+        ENKI_MODE: ${{ inputs.mode }}
         ACTION_REF: ${{ github.action_ref }}
         ACTION_REPO: ${{ github.action_repository }}
       run: |
         set -euo pipefail
 
         build_from_source() {
+          # A source build compiles whatever the action ref points at. For a
+          # `uses: ./` call in a pull request run that is pull-request code, so
+          # the reviewer would be built by the change it is reviewing.
+          if [ "$ENKI_MODE" = "review" ]; then
+            echo "::error::review mode will not build the scanner from source ($1). Pin a release with version: or reference the action by its release tag."
+            exit 2
+          fi
           echo "::notice::Building enki from source ($1)."
           cd "$GITHUB_ACTION_PATH"
           go install ./cmd/enki
@@ -107,7 +247,7 @@ runs:
         cosign verify-blob "$tmp/checksums.txt" \
           --certificate "$tmp/checksums.txt.pem" \
           --signature "$tmp/checksums.txt.sig" \
-          --certificate-identity-regexp "^https://github\\.com/(yogenpoonudurai|firacloudtech)/enki/\\.github/workflows/release\\.yml@refs/(tags/v[0-9]+\.[0-9]+\.[0-9]+|heads/main)$" \
+          --certificate-identity-regexp "^https://github\\.com/(yogenpoonudurai|firacloudtech)/enki/\\.github/workflows/release\\.yml@refs/(tags/v[0-9]+\\.[0-9]+\\.[0-9]+|heads/main)$" \
           --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
 
         if command -v sha256sum >/dev/null 2>&1; then
@@ -125,13 +265,31 @@ runs:
 
     - name: Scan
       id: scan
+      if: inputs.mode != 'review'
       shell: bash
       env:
         ENKI_ARGS: ${{ inputs.args }}
       run: |
         set +e
-        # shellcheck disable=SC2086
-        enki scan --sarif --report enki-report.txt $ENKI_ARGS > enki.sarif
+        set -f
+        extra=()
+        case "$ENKI_ARGS" in
+          *$'\n'*)
+            # Multi-line input is a list of discrete arguments: each line is exactly
+            # one argv element, spaces included.
+            while IFS= read -r line; do
+              [ -n "$line" ] && extra+=("$line")
+            done <<< "$ENKI_ARGS"
+            ;;
+          *)
+            # A single line keeps its historical whitespace splitting. Expansion is
+            # off, so a value such as "*" cannot match workspace files.
+            for token in $ENKI_ARGS; do
+              extra+=("$token")
+            done
+            ;;
+        esac
+        enki scan --sarif --report enki-report.txt ${extra[@]+"${extra[@]}"} > enki.sarif
         code=$?
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         if [ "$code" -eq 2 ]; then
@@ -140,18 +298,93 @@ runs:
         fi
         exit 0
 
+    - name: Review dependency change
+      id: review
+      if: inputs.mode == 'review'
+      shell: bash
+      env:
+        BASE_DIR: ${{ runner.temp }}/enki-base
+        HEAD_DIR: ${{ runner.temp }}/enki-head
+        ENKI_FAIL_ON: ${{ inputs.fail-on }}
+        ENKI_DEPS: ${{ inputs.deps }}
+        ENKI_DEPTH: ${{ inputs.depth }}
+        ENKI_INCLUDE_DEV: ${{ inputs.include-dev }}
+      run: |
+        set +e
+        # A report left behind by an earlier step would otherwise be published as
+        # this comparison's verdict.
+        rm -f enki-review.txt enki-review.json
+        # Each input is its own argument here: no scanner option is assembled from
+        # free text, so an input cannot inject an additional flag.
+        enki review \
+          --base-dir "$BASE_DIR" \
+          --head-dir "$HEAD_DIR" \
+          --deps "$ENKI_DEPS" \
+          --depth "$ENKI_DEPTH" \
+          --include-dev="$ENKI_INCLUDE_DEV" \
+          --fail-on "$ENKI_FAIL_ON" \
+          --report enki-review.txt \
+          --json > enki-review.json
+        code=$?
+        verdict="$(sed -n 's/^verdict: \([a-z-]*\).*/\1/p' enki-review.txt | head -1)"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "verdict=${verdict:-unknown}" >> "$GITHUB_OUTPUT"
+        if [ "$code" -eq 2 ]; then
+          # An incomplete comparison is not a pass and has nothing to enforce.
+          echo "::error::enki review could not compare both snapshots; see the job summary"
+          exit 2
+        fi
+        exit 0
+
+    - name: Publish review summary
+      if: always() && inputs.mode == 'review'
+      shell: bash
+      env:
+        BASE_DIR: ${{ runner.temp }}/enki-base
+        HEAD_DIR: ${{ runner.temp }}/enki-head
+      run: |
+        set -euo pipefail
+        [ -f enki-review.txt ] || {
+          printf '### enki dependency review\n\nNo review summary was produced; the comparison failed before it could report.\n' >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+        }
+        base_sha="$(git -C "$BASE_DIR" rev-parse HEAD 2>/dev/null || echo unavailable)"
+        head_sha="$(git -C "$HEAD_DIR" rev-parse HEAD 2>/dev/null || echo unavailable)"
+        {
+          printf '### enki dependency review\n\n'
+          printf 'Compared `%s` (base) with `%s` (head) in `%s`.\n\n' "$base_sha" "$head_sha" "${GITHUB_REPOSITORY}"
+          # Fenced so no line of the report is interpreted as workflow markdown.
+          printf '```text\n'
+          cat enki-review.txt
+          printf '```\n'
+        } >> "$GITHUB_STEP_SUMMARY"
+
     - name: Upload report
+      if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: ${{ inputs.artifact-name }}
         path: |
           enki.sarif
           enki-report.txt
+          enki-review.json
+          enki-review.txt
+        if-no-files-found: warn
 
     - name: Enforce threshold
       shell: bash
+      env:
+        SCAN_EXIT: ${{ steps.scan.outputs.exit-code }}
+        REVIEW_EXIT: ${{ steps.review.outputs.exit-code }}
+        MODE: ${{ inputs.mode }}
       run: |
-        if [ "${{ steps.scan.outputs.exit-code }}" = "1" ]; then
-          echo "::error::enki found findings at or above the configured threshold"
+        set -euo pipefail
+        # Values arrive through the environment, never interpolated into the script.
+        if [ "$SCAN_EXIT" = "1" ] || [ "$REVIEW_EXIT" = "1" ]; then
+          if [ "$MODE" = "review" ]; then
+            echo "::error::enki review found dependency exposure introduced by this change at or above the configured threshold"
+          else
+            echo "::error::enki found findings at or above the configured threshold"
+          fi
           exit 1
         fi

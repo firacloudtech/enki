@@ -41,6 +41,94 @@ jobs:
       - name: Cross-compile
         run: make cross
 
+  # Dogfood: enki's own module graph is the only real base/head comparison
+  # available on every pull request, and it keeps the review gate honest about
+  # manifests, versions, and OSV availability.
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Validate the base commit
+        id: base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # Event payloads are attacker-influenceable text. Only a validated
+          # 40-character SHA reaches the checkout ref.
+          case "$BASE_SHA" in
+            ""|*[!0-9a-f]*)
+              echo "::error::pull request base sha is not a lowercase hex commit ID"
+              exit 1
+              ;;
+          esac
+          if [ "${#BASE_SHA}" -ne 40 ]; then
+            echo "::error::pull request base sha is not a full commit ID"
+            exit 1
+          fi
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the base snapshot
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.base.outputs.sha }}
+          path: ${{ runner.temp }}/enki-base
+          fetch-depth: 1
+          clean: true
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: "1.27"
+          cache: true
+
+      - name: Build the scanner
+        run: go build -o "$RUNNER_TEMP/enki-bin/enki" ./cmd/enki
+
+      - name: Review the change
+        env:
+          BASE_DIR: ${{ runner.temp }}/enki-base
+        run: |
+          set +e
+          "$RUNNER_TEMP/enki-bin/enki" review \
+            --base-dir "$BASE_DIR" \
+            --head-dir "$GITHUB_WORKSPACE" \
+            --deps all \
+            --fail-on high \
+            --json --report enki-review.txt > enki-review.json
+          code=$?
+          if [ -f enki-review.txt ]; then
+            {
+              printf '### enki dependency review\n\n'
+              printf '```text\n'
+              cat enki-review.txt
+              printf '```\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$code" -eq 2 ]; then
+            echo "::error::enki review could not compare both snapshots"
+            exit 2
+          fi
+          if [ "$code" -eq 1 ]; then
+            echo "::error::this change introduces dependency exposure at or above HIGH"
+            exit 1
+          fi
+          exit 0
+
+      - name: Upload review result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: enki-dependency-review
+          path: |
+            enki-review.json
+            enki-review.txt
+          if-no-files-found: warn
+
   oldest-toolchain:
     runs-on: ubuntu-latest
     steps:

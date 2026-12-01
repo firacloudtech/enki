@@ -163,6 +163,24 @@ Or run the CLI directly:
 enki scan --scope project --deps ai --sarif --fail-on high > enki.sarif
 ```
 
+To gate what a pull request *adds* rather than what the repository already owes,
+use review mode with both commit SHAs. It compares two checkouts under one
+advisory view, installs nothing, and reports introduced / existing / resolved
+separately:
+
+```yaml
+- uses: firacloudtech/enki@v0.5.4
+  with:
+    mode: review
+    base-ref: ${{ github.event.pull_request.base.sha }}
+    head-ref: ${{ github.event.pull_request.head.sha }}
+    fail-on: high
+```
+
+Equivalent locally: `enki review --base-dir /tmp/base --head-dir . --fail-on high`.
+An incomplete comparison exits 2 rather than passing. Details:
+[docs/dependencies.md](docs/dependencies.md#reviewing-a-change).
+
 `--scope project` checks the repository only. Runner-side scans cannot see a
 developer laptop's listeners, user-level MCP servers, or shell history; run
 `enki scan --scope host` locally for those. See

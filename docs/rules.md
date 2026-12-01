@@ -31,9 +31,10 @@ of pickle weights is hygiene until an untrusted file is actually loaded.
 - **Configuration parsing is heuristic.** Rules understand the common shapes
   of each tool's config and can miss unusual nesting, wrappers, or custom
   loaders.
-- **Dependency findings cover resolved versions only.** Lockfile-less ranges,
-  unsupported distributions, and untracked ecosystems appear as coverage gaps,
-  not as clean results.
+- **Dependency findings cover resolved versions only.** Unsupported
+  distributions and untracked ecosystems appear as coverage gaps, not as clean
+  results. See [dependency coverage](dependencies.md) for lockfile precedence
+  and unresolved declaration behavior.
 - **No rule proves exploitability.** enki does not execute payloads, authenticate
   to services, or demonstrate an attack path.
 

@@ -99,10 +99,13 @@ func readManifest(path string, d fs.DirEntry) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxManifestBytes+1))
+	closeErr := f.Close()
 	if err != nil {
 		return nil, err
+	}
+	if closeErr != nil {
+		return nil, closeErr
 	}
 	if int64(len(data)) > maxManifestBytes {
 		return nil, errTooLarge

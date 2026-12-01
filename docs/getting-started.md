@@ -270,7 +270,11 @@ findings at/above the threshold. Full examples:
 | "no supported OS package manager" | Distro without dpkg/rpm/apk, or unsupported by OSV; inventory-only |
 | "OSV has no vulnerability data for …" | Unsupported distro (e.g. Fedora/Arch); OS packages are inventory-only |
 | "osv.dev unreachable … unknown" | Network blocked; results are unknown, not clean. Allow `api.osv.dev`, or accept the gap |
-| "package.json without an npm/yarn/pnpm/bun lockfile" | Version ranges cannot be resolved; add a supported lockfile |
+| "manifest without a resolving lockfile" | Version ranges cannot be resolved; add a supported lockfile (the declaration is still reported, only unresolved) |
+| "package queries went unanswered" | OSV answered fewer queries than were sent; those packages are unknown, not clean |
+| "advisory detail(s) came from the stale local cache" | osv.dev was unreachable and a cached record was reused; severity and fixed versions may be out of date |
+| "directory walk stopped at the 200000 file limit" | Dependency files below the cutoff were not inspected; narrow the scan with `--paths` or `--depth` |
+| "refusing to read a symlink or special file" | A dependency manifest is a symlink; point enki at the real file or accept the gap |
 | "go.sum without go.mod" | Selected module versions cannot be determined |
 | `triage`: "no AI provider configured" | Set `DEEPSEEK_API_KEY` or `ENKI_AI_BASE_URL`/`ENKI_AI_KEY` |
 | `fix` refuses a path | Symlink or sensitive root (`~/.ssh`, `~/.aws`, …); apply manually |

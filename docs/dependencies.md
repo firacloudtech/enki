@@ -13,8 +13,8 @@ ranges) is reported as a coverage gap, never as "clean".
 | npm | `yarn.lock` | classic v1 and Berry (v2+) |
 | npm | `pnpm-lock.yaml` | v5/v6/v9 key grammars, multi-document (pnpm >= 12) |
 | npm | `bun.lock` | lockfileVersion 1 and 2; registry hosts keep their package identity (including tarball and mirror URLs); workspace links and git, file, or other non-registry sources are gaps. The legacy binary `bun.lockb` is not parsed. |
-| npm | `package.json` | fallback: only exact pins resolve, ranges are a gap |
-| PyPI | `requirements*.txt`, `pyproject.toml`, `poetry.lock`, `pdm.lock`, `uv.lock`, `Pipfile.lock` | editable/git/path sources are gaps |
+| npm | `package.json` | declarations are reported when no same-directory or ancestor npm lock resolves that package; lockfile versions take precedence |
+| PyPI | `requirements*.txt`, `pyproject.toml`, `poetry.lock`, `pdm.lock`, `uv.lock`, `Pipfile.lock` | pinned requirements and lockfiles resolve versions; a same-directory or ancestor lock takes precedence over matching `pyproject.toml` declarations; editable/git/path sources are gaps |
 | Go | `go.mod` | a lone `go.sum` cannot identify the selected version and is a gap |
 | crates.io | `Cargo.lock` | |
 | NuGet | `packages.lock.json`, `obj/project.assets.json` | |
@@ -113,6 +113,7 @@ preferred over a firewall rule.
 
 - Maven/Gradle dependency resolution is not implemented (requires a build).
 - `go.sum` without `go.mod` cannot identify selected versions.
-- Lockfile-less npm projects are unresolved unless `--scan-node-modules` is
-  used.
+- Declarations without a resolving lockfile remain visible in the inventory,
+  but version ranges are unresolved and are reported as a coverage gap rather
+  than queried as pinned dependencies.
 - RHEL support needs stream-scoped ecosystems and is deferred.

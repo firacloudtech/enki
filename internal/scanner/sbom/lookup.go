@@ -2,6 +2,7 @@ package sbom
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -20,10 +21,15 @@ func LookupAdvisories(ctx context.Context, c Client, pkgs []Pkg) (map[string][]*
 			continue
 		}
 		selected = append(selected, p)
-		queries = append(queries, Query{Name: p.Name, Version: p.Version, Ecosystem: p.Ecosystem})
+		queries = append(queries, Query{Name: osvName(p), Version: p.Version, Ecosystem: p.Ecosystem})
 	}
 	if len(queries) == 0 {
-		return nil, nil
+		gaps = append(gaps, scanner.CoverageGap{
+			Module: moduleName,
+			Kind:   scanner.GapNotApplicable,
+			Reason: "no queryable packages in the inventory; the BOM carries no vulnerability status",
+		})
+		return nil, gaps
 	}
 
 	results, err := c.QueryBatch(ctx, queries)
@@ -35,6 +41,7 @@ func LookupAdvisories(ctx context.Context, c Client, pkgs []Pkg) (map[string][]*
 		})
 		return nil, gaps
 	}
+	batchCoverage(&gaps, results, len(queries))
 
 	var hits []advisoryHit
 	for i, ids := range results {
@@ -62,7 +69,7 @@ func LookupAdvisories(ctx context.Context, c Client, pkgs []Pkg) (map[string][]*
 		gaps = append(gaps, scanner.CoverageGap{
 			Module: moduleName,
 			Kind:   scanner.GapTruncated,
-			Reason: "advisories omitted due to the per-run limit",
+			Reason: fmt.Sprintf("%d advisories omitted (limit %d per run)", len(ids)-maxAdvisories, maxAdvisories),
 		})
 		ids = ids[:maxAdvisories]
 	}
@@ -76,23 +83,8 @@ func LookupAdvisories(ctx context.Context, c Client, pkgs []Pkg) (map[string][]*
 			Reason: "some advisory detail requests failed; results are partial",
 		})
 	}
-	advList := make([]*Advisory, 0, len(advByID))
-	for _, a := range advByID {
-		advList = append(advList, a)
-	}
-	m.client.Enrich(ctx, advList)
-
-	byKey := map[string]*Advisory{}
-	idToKey := map[string]string{}
-	for _, a := range advList {
-		k := groupKey(a)
-		idToKey[a.ID] = k
-		if rep, ok := byKey[k]; ok {
-			mergeAdvisory(rep, a)
-			continue
-		}
-		byKey[k] = a
-	}
+	byKey, idToKey := groupAdvisories(advByID, func(advs []*Advisory) { c.Enrich(ctx, advs) })
+	staleCoverage(&gaps, byKey)
 
 	out := map[string][]*Advisory{}
 	seenPerPkg := map[string]map[string]bool{}

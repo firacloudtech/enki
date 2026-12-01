@@ -155,8 +155,16 @@ type Finding struct {
 
 // New constructs a finding and derives its stable instance ID.
 func New(ruleID, module, title, description string, sev Severity, conf Confidence, loc Location) Finding {
+	return NewWithIdentity(ruleID, module, title, description, sev, conf, loc)
+}
+
+// NewWithIdentity derives an instance ID that also covers identity components
+// beyond the location. One rule observed many distinct items at the same path
+// (for example a different advisory per package in one lockfile) needs them, or
+// every consumer that keys on the ID collapses the findings together.
+func NewWithIdentity(ruleID, module, title, description string, sev Severity, conf Confidence, loc Location, identity ...string) Finding {
 	return Finding{
-		ID:          instanceID(ruleID, loc),
+		ID:          instanceID(ruleID, loc, identity),
 		RuleID:      ruleID,
 		Module:      module,
 		Title:       title,
@@ -167,12 +175,17 @@ func New(ruleID, module, title, description string, sev Severity, conf Confidenc
 	}
 }
 
-func instanceID(ruleID string, loc Location) string {
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%s|%s|%d", ruleID, loc.Path, loc.Addr, loc.Line)))
+func instanceID(ruleID string, loc Location, identity []string) string {
+	key := fmt.Sprintf("%s|%s|%s|%d", ruleID, loc.Path, loc.Addr, loc.Line)
+	for _, part := range identity {
+		key += "|" + part
+	}
+	sum := sha256.Sum256([]byte(key))
 	return ruleID + "-" + hex.EncodeToString(sum[:])[:8]
 }
 
-// Sort orders findings by severity (descending), then rule ID, then location.
+// Sort orders findings by severity (descending), then rule ID, then location,
+// then instance ID so findings sharing a location keep a stable order.
 func Sort(fs []Finding) {
 	sort.SliceStable(fs, func(i, j int) bool {
 		if fs[i].Severity.Order() != fs[j].Severity.Order() {
@@ -181,6 +194,9 @@ func Sort(fs []Finding) {
 		if fs[i].RuleID != fs[j].RuleID {
 			return fs[i].RuleID < fs[j].RuleID
 		}
-		return fs[i].Location.String() < fs[j].Location.String()
+		if fs[i].Location.String() != fs[j].Location.String() {
+			return fs[i].Location.String() < fs[j].Location.String()
+		}
+		return fs[i].ID < fs[j].ID
 	})
 }

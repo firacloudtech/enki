@@ -73,11 +73,18 @@ jobs:
           IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           if [ "$EVENT" = pull_request ] && [ "$IS_FORK" = true ]; then
-            echo "::error::enki dependency review is unavailable for fork pull requests: this run holds no account authorization for the comparison and must not build the scanner from contributed code. A maintainer can reproduce it with: enki review --base-dir BASE --head-dir HEAD --fail-on high (see docs/ci-quickstart.md)."
+            echo "::error::enki dependency review is unavailable for fork pull requests: this run holds no account authorization for the comparison and must not build the scanner from contributed code. A maintainer can reproduce it with: enki review --base-dir BASE --head-dir HEAD --base-commit BASE_SHA --head-commit HEAD_SHA --fail-on high (see docs/ci-quickstart.md)."
             exit 2
           fi
 
       - uses: <owner>/enki@v0.5.4
+        env:
+          # Review history is the only part of review mode that needs an account,
+          # and it is the reason the credentials are on this step rather than in a
+          # secret-bearing job. Drop both lines, plus review-history below, to run
+          # the comparison entirely locally.
+          ENKI_CLOUD_URL: https://<your-hosted-endpoint>
+          ENKI_CLOUD_TOKEN: ${{ secrets.ENKI_CLOUD_TOKEN }}
         with:
           mode: review
           base-ref: ${{ github.event.pull_request.base.sha || inputs.base-ref }}
@@ -85,7 +92,11 @@ jobs:
           fail-on: ${{ inputs.fail-on || 'high' }}
           deps: all
           include-dev: true
+          review-history: true
 
       # The job summary carries the compared SHAs, coverage status, and the
       # introduced / existing / resolved split; the artifact carries the
-      # versioned enki-review.json for tooling.
+      # versioned enki-review.json for tooling. review-history stores the
+      # count-only summary (no source, lockfile, inventory, or paths) so the next
+      # change lands in a trend; it costs no triage credit and a failed upload is
+      # a warning that cannot change this check's result.

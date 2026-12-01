@@ -46,7 +46,9 @@ adds, which is the question a pull request gate has to ask:
 
 ```sh
 git worktree add /tmp/base <base-sha>
-enki review --base-dir /tmp/base --head-dir . --deps all --fail-on high
+enki review --base-dir /tmp/base --head-dir . \
+  --base-commit <base-sha> --head-commit <head-sha> \
+  --deps all --fail-on high
 ```
 
 Both directories are read-only inputs. The review discovers manifests in each
@@ -58,15 +60,24 @@ vulnerable upgrade stays `existing` and only genuinely new exposure is
 `introduced`. Each attribution keeps its manifest path, workspace scope, and
 direct/dev/runtime classification, so a finding says which lockfile pulled it in.
 
+`--base-commit` and `--head-commit` record which revisions the directories hold.
+They are optional, and enki never derives them itself: a review does not run git
+inside the tree under review, because a repository can influence the configuration
+of a git command run inside it. Whoever created the snapshots knows the SHAs, so
+whoever creates them supplies them.
+
 | Flag | Default | Purpose |
 |---|---|---|
 | `--base-dir`, `--head-dir` | required | the two snapshot roots |
+| `--base-commit`, `--head-commit` | – | 7-64 character hex SHA each directory holds |
 | `--deps ai\|all` | `all` | AI catalog only, or every resolved package |
 | `--depth` | 3 | manifest walk depth per snapshot |
 | `--include-dev` | true | include dev dependencies |
 | `--fail-on` | `none` | exit 1 when the change introduces a finding at or above this severity |
 | `--json` | false | versioned `enki-review/1` document on stdout |
 | `--report FILE` | – | also write the human summary to a file (use with `--json`) |
+| `--upload` | false | store the count-only summary in hosted review history (needs `--consent`) |
+| `--consent` | false | confirm the summary may be uploaded |
 
 Exit codes: `0` the review passed, `1` introduced findings at or above
 `--fail-on`, `2` incomplete coverage or unusable input. An unreadable or
@@ -81,6 +92,33 @@ and never runs `npm ls -g`, installs a dependency, or executes contributed code.
 Renaming a manifest resolves its attributions as `moved` rather than
 introduced-plus-resolved; a rename that also changes the dependency set will
 report both.
+
+### Uploading the summary
+
+`--upload --consent` sends the review outcome to hosted review history
+(`ENKI_CLOUD_URL`, `ENKI_CLOUD_TOKEN`), where it becomes one row in a
+per-repository trend. The upload is a counts-only summary: introduced, existing,
+and resolved totals, the severity split of the introduced items, the coverage gap
+count, the verdict, the dependency scope, the scanner version, the compared
+commit SHAs, and the CI context read from `GITHUB_*`. It never carries source,
+lockfiles, the package inventory, manifest paths, advisory titles, or local paths.
+
+It is separate from every other agreement in enki:
+
+- Running a review authorizes nothing. `--upload` and `--consent` are what
+  authorize one stored summary, and consent to send a triage payload does not
+  imply it.
+- It costs nothing. An upload charges no triage credit and consumes no scan
+  authorization; it records the result of a review that already ran locally.
+- It cannot change the verdict. An upload failure is a warning on stderr, so a
+  blocked review stays blocked and a clean one stays clean. History is a record
+  of the local result, never a gate on it.
+
+Re-uploading the same outcome under the same id is idempotent, which is why a
+GitHub Actions run uses its run id and attempt as the id. Re-using an id for a
+different outcome is refused, because silently keeping one of two conflicting
+results would make the trend unreadable. See
+[hosted review history](premium.md#review-history).
 
 ## When to use another scanner
 

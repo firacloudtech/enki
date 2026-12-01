@@ -92,11 +92,17 @@ jobs:
       - name: Review the change
         env:
           BASE_DIR: ${{ runner.temp }}/enki-base
+          # Both values are validated 40-character hex IDs and reach the CLI through
+          # the environment, so the published report names the commits it compared.
+          BASE_COMMIT: ${{ steps.base.outputs.sha }}
+          HEAD_COMMIT: ${{ github.sha }}
         run: |
           set +e
           "$RUNNER_TEMP/enki-bin/enki" review \
             --base-dir "$BASE_DIR" \
             --head-dir "$GITHUB_WORKSPACE" \
+            --base-commit "$BASE_COMMIT" \
+            --head-commit "$HEAD_COMMIT" \
             --deps all \
             --fail-on high \
             --json --report enki-review.txt > enki-review.json

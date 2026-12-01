@@ -89,6 +89,12 @@ const (
 type Options struct {
 	BaseDir string
 	HeadDir string
+	// BaseCommit and HeadCommit name the revisions the directories hold. They are
+	// supplied by whoever created the snapshots, because a review is read-only and
+	// never runs git in the tree under review: a repository can influence the
+	// configuration of a git command run inside it.
+	BaseCommit string
+	HeadCommit string
 	// Deps is the dependency scope, "all" or "ai".
 	Deps string
 	// Depth bounds the directory walk of each snapshot.
@@ -107,6 +113,7 @@ type Options struct {
 type Snapshot struct {
 	Side     string `json:"side"`
 	Path     string `json:"path"`
+	Commit   string `json:"commit,omitempty"`
 	Packages int    `json:"packages"`
 	Affected int    `json:"affectedAttributions"`
 }
@@ -214,6 +221,11 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 	}
 	if st, err := os.Stat(opts.HeadDir); err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("%w: head %s", ErrNotFound, opts.HeadDir)
+	}
+	for _, c := range []struct{ side, sha string }{{"base", opts.BaseCommit}, {"head", opts.HeadCommit}} {
+		if !validCommit(c.sha) {
+			return nil, fmt.Errorf("invalid --%s-commit %q: expected a 7-64 character hex SHA", c.side, c.sha)
+		}
 	}
 	client := opts.Client
 	if client == nil {
@@ -385,14 +397,29 @@ func (e *evidence) addVersion(v string) {
 	sort.Strings(e.versions)
 }
 
+// validCommit accepts an empty value or a 7-64 character hex SHA. The bound is the
+// one a published review summary has to survive on the service side, so checking
+// it here turns a typo into a clear local error instead of a rejected upload.
+func validCommit(sha string) bool {
+	if sha == "" {
+		return true
+	}
+	if len(sha) < 7 || len(sha) > 64 {
+		return false
+	}
+	return strings.IndexFunc(sha, func(r rune) bool {
+		return !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F'))
+	}) < 0
+}
+
 func assemble(opts Options, base, head *side, advGaps []Gap) *Result {
 	maxItems := opts.MaxItems
 	if maxItems <= 0 {
 		maxItems = DefaultMaxItems
 	}
 	res := &Result{Schema: Schema}
-	res.Base = Snapshot{Side: "base", Path: base.dir, Packages: len(base.pkgs), Affected: len(base.affected)}
-	res.Head = Snapshot{Side: "head", Path: head.dir, Packages: len(head.pkgs), Affected: len(head.affected)}
+	res.Base = Snapshot{Side: "base", Path: base.dir, Commit: strings.ToLower(opts.BaseCommit), Packages: len(base.pkgs), Affected: len(base.affected)}
+	res.Head = Snapshot{Side: "head", Path: head.dir, Commit: strings.ToLower(opts.HeadCommit), Packages: len(head.pkgs), Affected: len(head.affected)}
 	res.Coverage = dedupeGaps(append(append(append([]Gap{}, base.gaps...), head.gaps...), advGaps...))
 	res.Complete = coverageComplete(res.Coverage)
 
@@ -667,6 +694,15 @@ func safe(s string) string {
 	return clip(b.String())
 }
 
+// commitLabel renders one revision bound, naming the case where the caller did
+// not say which commit a directory holds.
+func commitLabel(sha string) string {
+	if sha == "" {
+		return "not supplied"
+	}
+	return safe(sha)
+}
+
 // WriteJSON emits the versioned result.
 func (r *Result) WriteJSON(w io.Writer) error {
 	enc := json.NewEncoder(w)
@@ -679,6 +715,9 @@ func (r *Result) Write(w io.Writer) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "enki dependency review · %s\n", Schema)
 	fmt.Fprintf(&b, "compared: %s (base) -> %s (head)\n", safe(r.Base.Path), safe(r.Head.Path))
+	if r.Base.Commit != "" || r.Head.Commit != "" {
+		fmt.Fprintf(&b, "revisions: base %s · head %s\n", commitLabel(r.Base.Commit), commitLabel(r.Head.Commit))
+	}
 	fmt.Fprintf(&b, "verdict: %s · %s\n", r.Verdict.Status, safe(r.Verdict.Reason))
 	fmt.Fprintf(&b, "introduced %d · existing %d · resolved %s\n",
 		r.Counts.Introduced, r.Counts.Existing, r.qualifiedCount())

@@ -80,19 +80,34 @@ dependency-review:
     contents: read
   steps:
     - uses: <owner>/enki@v0.5.4
+      env:
+        # Only needed for review-history: true. Credentials stay in the
+        # environment so they are never rendered into an action input.
+        ENKI_CLOUD_URL: https://<your-hosted-endpoint>
+        ENKI_CLOUD_TOKEN: ${{ secrets.ENKI_CLOUD_TOKEN }}
       with:
         mode: review
         base-ref: ${{ github.event.pull_request.base.sha }}
         head-ref: ${{ github.event.pull_request.head.sha }}
         fail-on: high
         deps: all
+        review-history: true
 ```
 
 The action checks out both revisions into `$RUNNER_TEMP` with
 `persist-credentials: false`, compares them with one advisory view, writes the
-summary to the job summary (fenced, with the compared SHAs), and uploads
+summary to the job summary (fenced, naming both compared SHAs), and uploads
 `enki-review.json` plus `enki-review.txt`. Snapshot inputs must be full commit
 SHAs so a force-push cannot change what a completed run claimed to have checked.
+The same SHAs are passed to `enki review --base-commit/--head-commit`, so the
+report itself and any hosted history row name the revisions, not the temporary
+checkout paths.
+
+`review-history: true` stores the count-only summary in hosted review history so
+the next change lands in a trend instead of in isolation. It needs
+`ENKI_CLOUD_URL` and `ENKI_CLOUD_TOKEN` on the step, sends no repository content,
+costs no triage credit, and never changes the job's verdict: a failed upload is a
+warning, and the run id plus attempt makes a retried job idempotent.
 
 Guarantees that make the result usable as a required check:
 
@@ -111,7 +126,8 @@ Guarantees that make the result usable as a required check:
 Fork pull requests get an explicit unavailable result instead of a skip: they run
 without account authorization, and a skipped required check reports success on a
 commit nobody reviewed. Maintain a fork contribution by fetching its head
-locally and running `enki review --base-dir BASE --head-dir HEAD --fail-on high`,
+locally and running
+`enki review --base-dir BASE --head-dir HEAD --base-commit BASE_SHA --head-commit HEAD_SHA --fail-on high`,
 or by dispatching this workflow with both SHAs from a trusted branch.
 
 See [docs/examples/enki-workflow.yml](examples/enki-workflow.yml) for the full

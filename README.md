@@ -177,8 +177,13 @@ separately:
     fail-on: high
 ```
 
-Equivalent locally: `enki review --base-dir /tmp/base --head-dir . --fail-on high`.
-An incomplete comparison exits 2 rather than passing. Details:
+Equivalent locally:
+`enki review --base-dir /tmp/base --head-dir . --base-commit BASE_SHA --head-commit HEAD_SHA --fail-on high`.
+An incomplete comparison exits 2 rather than passing. With
+`--upload --consent` (or `review-history: true` in CI) the count-only summary is
+stored in hosted review history, so the next change lands in a trend: no source,
+lockfile, or package inventory is sent, it costs no triage credit, and a failed
+upload cannot change the verdict. Details:
 [docs/dependencies.md](docs/dependencies.md#reviewing-a-change).
 
 `--scope project` checks the repository only. Runner-side scans cannot see a

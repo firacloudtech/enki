@@ -56,6 +56,14 @@ inputs:
     description: "Review mode: include dev dependencies."
     required: false
     default: "true"
+  review-history:
+    description: >-
+      Review mode: store the count-only review summary in hosted review history
+      (enki review --upload --consent). Needs ENKI_CLOUD_URL and ENKI_CLOUD_TOKEN in the
+      environment of the step that uses this action; the token is deliberately not an input
+      here, so it never becomes a rendered action value.
+    required: false
+    default: "false"
 
 outputs:
   exit-code:
@@ -81,10 +89,19 @@ runs:
         FAIL_ON: ${{ inputs.fail-on }}
         INCLUDE_DEV: ${{ inputs.include-dev }}
         DEPTH: ${{ inputs.depth }}
+        REVIEW_HISTORY: ${{ inputs.review-history }}
       run: |
         set -euo pipefail
         case "$MODE" in
           scan)
+            case "$REVIEW_HISTORY" in
+              true)
+                # History is a review outcome record; a scan has no comparison to store,
+                # so honouring the flag here would publish a misleading row.
+                echo "::error::review-history only applies to mode=review"
+                exit 2
+                ;;
+            esac
             exit 0
             ;;
           review)
@@ -128,6 +145,13 @@ runs:
               true|false) ;;
               *)
                 echo "::error::include-dev must be true or false"
+                exit 2
+                ;;
+            esac
+            case "$REVIEW_HISTORY" in
+              true|false) ;;
+              *)
+                echo "::error::review-history must be true or false"
                 exit 2
                 ;;
             esac
@@ -309,6 +333,9 @@ runs:
         ENKI_DEPS: ${{ inputs.deps }}
         ENKI_DEPTH: ${{ inputs.depth }}
         ENKI_INCLUDE_DEV: ${{ inputs.include-dev }}
+        BASE_COMMIT: ${{ inputs.base-ref }}
+        HEAD_COMMIT: ${{ inputs.head-ref }}
+        REVIEW_HISTORY: ${{ inputs.review-history }}
       run: |
         set +e
         # A report left behind by an earlier step would otherwise be published as
@@ -316,15 +343,29 @@ runs:
         rm -f enki-review.txt enki-review.json
         # Each input is its own argument here: no scanner option is assembled from
         # free text, so an input cannot inject an additional flag.
-        enki review \
-          --base-dir "$BASE_DIR" \
-          --head-dir "$HEAD_DIR" \
-          --deps "$ENKI_DEPS" \
-          --depth "$ENKI_DEPTH" \
-          --include-dev="$ENKI_INCLUDE_DEV" \
-          --fail-on "$ENKI_FAIL_ON" \
-          --report enki-review.txt \
-          --json > enki-review.json
+        args=(
+          --base-dir "$BASE_DIR"
+          --head-dir "$HEAD_DIR"
+          --deps "$ENKI_DEPS"
+          --depth "$ENKI_DEPTH"
+          --include-dev="$ENKI_INCLUDE_DEV"
+          --fail-on "$ENKI_FAIL_ON"
+          --base-commit "$BASE_COMMIT"
+          --head-commit "$HEAD_COMMIT"
+          --report enki-review.txt
+          --json
+        )
+        if [ "$REVIEW_HISTORY" = "true" ]; then
+          # Checked before the comparison so a missing credential reads as an
+          # authorization failure rather than arriving as a warning after the verdict.
+          if [ -z "${ENKI_CLOUD_TOKEN:-}" ] || [ -z "${ENKI_CLOUD_URL:-}" ]; then
+            echo "::error::review-history needs ENKI_CLOUD_URL and ENKI_CLOUD_TOKEN in this step's environment"
+            exit 2
+          fi
+          # Storing history is a separate agreement from running a read-only review.
+          args+=(--upload --consent)
+        fi
+        enki review "${args[@]}" > enki-review.json
         code=$?
         verdict="$(sed -n 's/^verdict: \([a-z-]*\).*/\1/p' enki-review.txt | head -1)"
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"

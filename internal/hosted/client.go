@@ -219,6 +219,97 @@ func (c *Client) Usage(ctx context.Context) (Usage, error) {
 	return out, nil
 }
 
+// ReviewSummarySchema is the review-upload contract version. It must match the
+// hosted service; an unknown schema is refused there rather than guessed at.
+const ReviewSummarySchema = "enki-review-summary/1"
+
+// maxReviewUploadBytes bounds the marshalled upload so an oversized report fails
+// locally with a clear message instead of as an opaque HTTP 400.
+const maxReviewUploadBytes = 16 << 10
+
+// ErrReviewConsent is returned when a review upload was not consented to. It is a
+// separate sentinel from ErrConsentRequired because agreeing to send a triage
+// payload is not agreeing to keep a history of review outcomes.
+var ErrReviewConsent = errors.New("review upload requires consent")
+
+// ReviewCI is the continuous-integration context of a review. Every field is
+// client-reported and the service cannot verify it.
+type ReviewCI struct {
+	Repo   string `json:"repo,omitempty"`
+	Branch string `json:"branch,omitempty"`
+	Commit string `json:"commit,omitempty"`
+}
+
+// ReviewSummary is the change-aware review outcome stored in review history.
+// Deliberately an aggregate of counts, not the findings themselves: the item list
+// repeats advisory text and would carry far more than a trend needs.
+type ReviewSummary struct {
+	Schema      string         `json:"schema"`
+	ID          string         `json:"id"`
+	ScannedWith string         `json:"scanned_with,omitempty"`
+	CI          *ReviewCI      `json:"ci,omitempty"`
+	BaseCommit  string         `json:"base_commit,omitempty"`
+	HeadCommit  string         `json:"head_commit,omitempty"`
+	Deps        string         `json:"deps,omitempty"`
+	Complete    bool           `json:"complete"`
+	Gaps        int            `json:"gaps"`
+	Verdict     string         `json:"verdict,omitempty"`
+	Introduced  int            `json:"introduced"`
+	Existing    int            `json:"existing"`
+	Resolved    int            `json:"resolved"`
+	Severity    map[string]int `json:"severity,omitempty"`
+	Truncated   bool           `json:"truncated,omitempty"`
+}
+
+// reviewUploadRequest carries the upload agreement alongside the summary. Consent
+// stays out of the exported type so a caller cannot pre-set it in the value it
+// hands to UploadReview, exactly as triage consent is a parameter rather than a
+// payload field.
+type reviewUploadRequest struct {
+	ReviewSummary
+	Consent bool `json:"consent"`
+}
+
+// ReviewAck is the service's record of a stored review.
+type ReviewAck struct {
+	Stored        bool      `json:"stored"`
+	ID            string    `json:"id"`
+	Digest        string    `json:"digest"`
+	ExpiresAt     time.Time `json:"expires_at"`
+	RetentionDays int       `json:"retention_days"`
+}
+
+// UploadReview stores one review outcome in hosted history. It charges no triage
+// credit and consumes no scan authorization. A repeated ID with the same outcome
+// is idempotent; a repeated ID with a different outcome returns an *APIError with
+// Status 409.
+func (c *Client) UploadReview(ctx context.Context, s ReviewSummary, consent bool) (ReviewAck, error) {
+	if !consent {
+		return ReviewAck{}, ErrReviewConsent
+	}
+	body, err := json.Marshal(reviewUploadRequest{ReviewSummary: s, Consent: true})
+	if err != nil {
+		return ReviewAck{}, err
+	}
+	if len(body) > maxReviewUploadBytes {
+		return ReviewAck{}, fmt.Errorf("review upload is %d bytes, limit is %d", len(body), maxReviewUploadBytes)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/v1/reviews", bytes.NewReader(body))
+	if err != nil {
+		return ReviewAck{}, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", c.userAgent)
+	req.Header.Set("Authorization", "Bearer "+c.token)
+
+	var out ReviewAck
+	if _, err := c.do(req, &out); err != nil {
+		return ReviewAck{}, err
+	}
+	return out, nil
+}
+
 // do executes req, maps error statuses, and decodes a bounded JSON response.
 // The returned bool reports whether the service answered from its cache.
 func (c *Client) do(req *http.Request, out any) (cached bool, err error) {

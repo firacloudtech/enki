@@ -677,3 +677,95 @@ func mustRender(t *testing.T, res *Result) string {
 	}
 	return buf.String()
 }
+
+// TestRunRecordsComparedRevisions covers the published review contract: the record
+// has to name the commits a change touched, not only the temporary directories an
+// orchestrator happened to check them out into.
+func TestRunRecordsComparedRevisions(t *testing.T) {
+	base, head := t.TempDir(), t.TempDir()
+	write(t, base, "requirements.txt", "torch==2.0.1\n")
+	write(t, head, "requirements.txt", "torch==2.0.1\n")
+
+	fake := &fakeClient{}
+	o := opts(base, head, fake)
+	o.BaseCommit = "AbCdEf1234567890ABCD"
+	o.HeadCommit = "1234567890abcdef1234567890ABCDEF"
+	res, err := Run(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Base.Commit != "abcdef1234567890abcd" || res.Head.Commit != "1234567890abcdef1234567890abcdef" {
+		t.Fatalf("commits = %q / %q, want lowercased inputs", res.Base.Commit, res.Head.Commit)
+	}
+	out := mustRender(t, res)
+	if !strings.Contains(out, "revisions: base abcdef1234567890abcd · head 1234567890abcdef1234567890abcdef") {
+		t.Fatalf("summary does not name the compared revisions:\n%s", out)
+	}
+
+	var buf bytes.Buffer
+	if err := res.WriteJSON(&buf); err != nil {
+		t.Fatal(err)
+	}
+	var decoded Result
+	if err := json.Unmarshal(buf.Bytes(), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Base.Commit != res.Base.Commit || decoded.Head.Commit != res.Head.Commit {
+		t.Fatalf("JSON commits = %q / %q, want %q / %q",
+			decoded.Base.Commit, decoded.Head.Commit, res.Base.Commit, res.Head.Commit)
+	}
+}
+
+// TestRunOmitsRevisionsWhenNotSupplied keeps an unattributed comparison honest: the
+// summary must not imply a commit was compared.
+func TestRunOmitsRevisionsWhenNotSupplied(t *testing.T) {
+	base, head := t.TempDir(), t.TempDir()
+	write(t, base, "requirements.txt", "torch==2.0.1\n")
+	write(t, head, "requirements.txt", "torch==2.0.1\n")
+	res, err := Run(context.Background(), opts(base, head, &fakeClient{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Base.Commit != "" || res.Head.Commit != "" {
+		t.Fatalf("unsupplied commits were recorded: %q / %q", res.Base.Commit, res.Head.Commit)
+	}
+	if out := mustRender(t, res); strings.Contains(out, "revisions:") {
+		t.Fatalf("summary claims revisions it does not have:\n%s", out)
+	}
+}
+
+func TestRunRejectsUnusableCommitLabels(t *testing.T) {
+	base, head := t.TempDir(), t.TempDir()
+	write(t, base, "requirements.txt", "torch==2.0.1\n")
+	write(t, head, "requirements.txt", "torch==2.0.1\n")
+
+	for _, tc := range []struct{ name, sha string }{
+		{"ref", "main"},
+		{"short", "deadbe"},
+		{"nonhex", "deadbeeg"},
+		{"long", strings.Repeat("a", 65)},
+		{"separator", "deadbeef;rm -rf"},
+		{"path", "deadbeef/../"},
+	} {
+		for _, side := range []string{"base", "head"} {
+			fake := &fakeClient{}
+			o := opts(base, head, fake)
+			if side == "base" {
+				o.BaseCommit = tc.sha
+			} else {
+				o.HeadCommit = tc.sha
+			}
+			res, err := Run(context.Background(), o)
+			if err == nil || res != nil {
+				t.Fatalf("%s %s %q: err = %v, want rejection", side, tc.name, tc.sha, err)
+			}
+			if !strings.Contains(err.Error(), "invalid --"+side+"-commit") {
+				t.Fatalf("%s %s %q: err = %v, want the flag named", side, tc.name, tc.sha, err)
+			}
+			// Unusable input must fail before any advisory work, not after it.
+			if len(fake.queries) != 0 {
+				t.Fatalf("%s %s %q queried OSV anyway: %d queries", side, tc.name, tc.sha, len(fake.queries))
+			}
+		}
+	}
+}

@@ -19,6 +19,23 @@ import (
 	"github.com/firacloudtech/enki/internal/version"
 )
 
+// toolHints sets all four MCP annotation hints. Every tool here audits only and
+// never applies remediation, so readOnly/destructive/idempotent are constant;
+// the only writes in these paths are the TTL OSV advisory cache under the user
+// cache dir, which reads as incidental state rather than tool effect.
+// DestructiveHint and OpenWorldHint are pointers that go-sdk omits when nil,
+// and directories such as OpenAI's reject a tool unless every hint is an
+// explicit boolean, so both are always set.
+func toolHints(openWorld bool) *mcp.ToolAnnotations {
+	destructive := false
+	return &mcp.ToolAnnotations{
+		ReadOnlyHint:    true,
+		DestructiveHint: &destructive,
+		IdempotentHint:  true,
+		OpenWorldHint:   &openWorld,
+	}
+}
+
 // New builds the enki MCP server with all tools registered.
 func New() *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{
@@ -67,6 +84,7 @@ func registerScan(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "enki_scan",
 		Description: "Scan the local host and project for AI configuration and exposure issues. Returns the full enki JSON report (findings, severities, remediation actions, coverage gaps). Dependency checks default to the AI catalog; deterministic and offline except OSV advisory lookups.",
+		Annotations: toolHints(true),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args scanArgs) (*mcp.CallToolResult, any, error) {
 		rep, err := scanrun.Run(ctx, args.options(), nil)
 		if err != nil {
@@ -80,6 +98,7 @@ func registerPlanFix(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "enki_plan_fix",
 		Description: "Scan the host and return a remediation plan: SAFE actions (permissions), MODERATE config edits, and RISKY manual commands. Never applies changes.",
+		Annotations: toolHints(true),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args scanArgs) (*mcp.CallToolResult, any, error) {
 		rep, err := scanrun.Run(ctx, args.options(), nil)
 		if err != nil {
@@ -106,6 +125,7 @@ func registerRules(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "enki_rules",
 		Description: "List enki's built-in rule catalogue with rule IDs, modules, severities, and titles.",
+		Annotations: toolHints(false),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args rulesArgs) (*mcp.CallToolResult, any, error) {
 		var list []rules.Rule
 		for _, r := range rules.Catalog {
@@ -136,6 +156,7 @@ func registerSBOM(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "enki_sbom",
 		Description: "Generate a CycloneDX 1.5 SBOM of discovered dependencies (npm, PyPI, Go, Cargo, NuGet, Linux OS packages). Optionally enrich with OSV vulnerabilities.",
+		Annotations: toolHints(true),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args sbomArgs) (*mcp.CallToolResult, any, error) {
 		opts := sbom.Options{
 			Deps:            args.Deps,
@@ -178,6 +199,7 @@ func registerExplain(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "enki_explain_rule",
 		Description: "Explain a rule ID: what it checks, its severity, and its module. Use enki_scan to obtain findings and enki_plan_fix for remediation.",
+		Annotations: toolHints(false),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args explainArgs) (*mcp.CallToolResult, any, error) {
 		for _, r := range rules.Catalog {
 			if r.ID == args.RuleID {
@@ -192,6 +214,7 @@ func registerTriage(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "enki_triage",
 		Description: "Scan the host and rank/explain findings with the configured AI provider. Sends a redacted payload (no secrets or absolute paths). Requires an explicit provider configuration (DEEPSEEK_API_KEY or ENKI_AI_BASE_URL) and user consent. The model may only rank and explain; it never executes actions.",
+		Annotations: toolHints(true),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args scanArgs) (*mcp.CallToolResult, any, error) {
 		cfg := ai.DefaultConfig()
 		provider, err := ai.NewProvider(cfg)

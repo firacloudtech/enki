@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,5 +142,75 @@ func TestExplainUnknownRule(t *testing.T) {
 	}
 	if !res.IsError {
 		t.Fatal("unknown rule should return an error result")
+	}
+}
+
+// TestToolAnnotations checks the hints survive to the wire, not just the Go
+// struct: chat tool directories such as OpenAI's reject a server whose tools
+// omit any of the four hints or send a non-boolean.
+func TestToolAnnotations(t *testing.T) {
+	cs := connect(t)
+	res, err := cs.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only the host-facing tools reach the network: OSV advisory lookups,
+	// optional private-network probing, or the configured AI provider.
+	openWorld := map[string]bool{
+		"enki_scan":         true,
+		"enki_plan_fix":     true,
+		"enki_rules":        false,
+		"enki_sbom":         true,
+		"enki_explain_rule": false,
+		"enki_triage":       true,
+	}
+	if len(res.Tools) != len(openWorld) {
+		t.Fatalf("tool count = %d, want %d", len(res.Tools), len(openWorld))
+	}
+	keys := []string{"readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"}
+
+	for _, tool := range res.Tools {
+		want, known := openWorld[tool.Name]
+		if !known {
+			t.Fatalf("unregistered tool %q has no annotation expectation", tool.Name)
+		}
+		a := tool.Annotations
+		if a == nil {
+			t.Fatalf("%s: no annotations", tool.Name)
+		}
+		if !a.ReadOnlyHint {
+			t.Errorf("%s: readOnlyHint = false, want true (no tool applies changes)", tool.Name)
+		}
+		if a.DestructiveHint == nil || *a.DestructiveHint {
+			t.Errorf("%s: destructiveHint must be an explicit false", tool.Name)
+		}
+		if !a.IdempotentHint {
+			t.Errorf("%s: idempotentHint = false, want true", tool.Name)
+		}
+		if a.OpenWorldHint == nil {
+			t.Fatalf("%s: openWorldHint must be set explicitly", tool.Name)
+		}
+		if *a.OpenWorldHint != want {
+			t.Errorf("%s: openWorldHint = %v, want %v", tool.Name, *a.OpenWorldHint, want)
+		}
+
+		data, err := json.Marshal(a)
+		if err != nil {
+			t.Fatalf("%s: marshal: %v", tool.Name, err)
+		}
+		var wire map[string]any
+		if err := json.Unmarshal(data, &wire); err != nil {
+			t.Fatalf("%s: unmarshal: %v", tool.Name, err)
+		}
+		for _, k := range keys {
+			v, ok := wire[k]
+			if !ok {
+				t.Errorf("%s: %s omitted from tools/list JSON: %s", tool.Name, k, data)
+				continue
+			}
+			if _, isBool := v.(bool); !isBool {
+				t.Errorf("%s: %s is not a boolean in %s", tool.Name, k, data)
+			}
+		}
 	}
 }

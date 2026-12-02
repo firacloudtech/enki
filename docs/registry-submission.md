@@ -82,8 +82,10 @@ Notes:
 ## Other directories
 
 Checked 2026-11-29: publication to the official MCP Registry did **not** seed
-any of these three. Each needs its own logged-in submission, done by a human
-through the vendor's web UI; none of them can be automated from CI.
+any of these listings. Each needs its own logged-in submission, done by a human
+through the vendor's web UI; none of them can be automated from CI. The one
+exception is m8ven.ai, which scrapes GitHub and lists repositories that were
+never submitted.
 
 ### mcp.so: skipped (paid-only)
 
@@ -166,6 +168,67 @@ through the vendor's web UI; none of them can be automated from CI.
 - Do not register the `--http` self-host option as a remote entry here
   either; the catalog entry is the stdio server image.
 
+### m8ven.ai: not claimed (scraped listing, no install path)
+
+- Verified 2026-12-02: m8ven.ai crawls GitHub and publishes its own security
+  audit page per MCP repository. There is no submission form; the enki page
+  (`https://m8ven.ai/mcp/yogenpoonudurai/enki`) surfaced in an email
+  (`utm_campaign=day7_followup`) rather than through any action here.
+- The page is a stale pre-move snapshot. It cites
+  `github.com/yogenpoonudurai/enki` at commit `79eaf70` (126 code files, read
+  Nov 21, "last push Nov 25"), and offers **GitHub** as the only install
+  source. It never mentions `firacloudtech/enki`, the OCI image, or the
+  registry entry, so it drives no installs.
+- Claiming is free: sign in, or install their `m8ven-verify` GitHub App for
+  "Live Monitored" re-verification after each push. The claim buys a
+  "Verified Publisher" badge, the full audit trail behind the summary, and a
+  one-click dispute channel.
+- Decision: do not claim. Claiming would certify a deprecated personal
+  namespace URL, and installing a third-party GitHub App on the organisation
+  is not justified by an unknown-traffic directory. Revisit only if they
+  re-crawl the org repo or the listing starts sending traffic; if so, claim
+  against `firacloudtech` and request a rescan.
+- The report was still worth reading: it flagged that no tool declared the
+  four MCP safety hints, which was accurate at `main` on 2026-12-02. The same
+  omission is a hard gate for OpenAI's directory (next section). Fixed in
+  `internal/mcpserver/server.go` (`toolHints`) and covered by
+  `TestToolAnnotations`.
+
+### OpenAI directory: annotation gate, not yet submittable
+
+- OpenAI's tool guidance
+  ([developers.openai.com/plugins/plan/tools](https://developers.openai.com/plugins/plan/tools),
+  "Plan safety annotations") assigns annotations from actual behaviour:
+  `readOnlyHint` is `true` only when the tool cannot change state,
+  `destructiveHint` is `true` when outcomes are irreversible or hard to
+  reverse, and `openWorldHint` is `true` when the tool reaches the public
+  internet or open-ended external entities. A bounded private workspace is
+  not open-world merely because it is externally hosted.
+- Every hint must be present and a boolean; a missing or non-boolean hint
+  rejects the tool. Directory review also rejects hints that read as
+  inconsistent with the described behaviour, so the values below must track
+  the handlers.
+- Mapping, all set from the single `toolHints` helper:
+  - `enki_rules`, `enki_explain_rule`: closed world (in-memory
+    `rules.Catalog`), so `openWorldHint: false`.
+  - `enki_scan`, `enki_plan_fix`, `enki_sbom`, `enki_triage`:
+    `openWorldHint: true` for `api.osv.dev` advisory lookups, the optional
+    private-network listener probe, and the configured AI provider.
+  - All six: `readOnlyHint: true`, `destructiveHint: false`,
+    `idempotentHint: true`. No MCP tool applies remediation; the apply and
+    `enki undo` paths are CLI and TUI only.
+- Review risk to remember: these scan paths do write the OSV advisory cache
+  (`internal/scanner/sbom/osv.go`, under `platform.CacheDir()/osv`, mode 0600,
+  TTL bounded). Treated as incidental state, `readOnlyHint: true` is correct;
+  under a literal "cannot change state" reading a reviewer may instead expect
+  `readOnlyHint: false` with `destructiveHint: false` on the four network
+  tools. `toolHints` is the only place to change it.
+- Status: not submittable yet, independent of the annotations. The directory
+  expects a hosted remote MCP server, and this repository deliberately
+  publishes none (see the top of this file), which is the same blocker as
+  Smithery. Keep `enki-mcp` correct for directories that accept a local stdio
+  server, and revisit if a hosted-app path is ever approved.
+
 ### Already covered by the repository
 
 | Surface | How |
@@ -225,3 +288,11 @@ Long:
 - [ ] Smithery: hosted-instance decision made (blocked by policy until then).
 - [x] Docker MCP Catalog: root `Dockerfile` is on `main` and
       `servers/enki/server.yaml` is in PR #7907; awaiting maintainer review.
+- [x] Tool annotations: all four MCP hints are explicit booleans on all 6
+      tools (`toolHints` in `internal/mcpserver/server.go`), asserted by
+      `TestToolAnnotations` on the `tools/list` payload (2026-12-02).
+- [x] m8ven.ai: reviewed 2026-12-02, not claimed (stale pre-move snapshot, no
+      install path, requires a third-party GitHub App). Trigger to revisit is a
+      re-crawl of the org repo or real referral traffic.
+- [ ] OpenAI directory: annotations gate satisfied, but submission stays
+      blocked by the no-hosted-endpoint policy, same as Smithery.
